@@ -1,0 +1,22 @@
+{
+    "@@locale": "en",
+    "appTitle": "AcademiAI",
+    "goodMorning": "Good Morning",
+    "quickActions": "Quick Actions",
+    "recommendedForYou": "Recommended for You",
+    "tipOfTheDay": "Tip of the Day",
+    "careerQuiz": "Career Quiz",
+    "roadmap": "Roadmap",
+    "aiBot": "AI Bot",
+    "entranceExams": "Entrance Exams",
+    "directory": "Directory",
+    "government": "GOVERNMENT",
+    "class10Title": "Class 10th: Stream Selection",
+    "class10Subtitle": "Decide between Science, Commerce, and Arts base on your interests.",
+    "class12Title": "Class 12th: Degree Admissions",
+    "class12Subtitle": "Focus on Entrance Exams and selecting the right College.",
+    "gradTitle": "Graduates: Career Specialization",
+    "gradSubtitle": "Look for Post-Graduation (MBA, M.Tech) or direct Job entry.",
+    "exploreFutureTitle": "Explore Your Future",
+    "exploreFutureSubtitle": "Start exploring courses and colleges to find your path."
+}

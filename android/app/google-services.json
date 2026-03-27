@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "947029120117",
+    "project_id": "careerapp-efe03",
+    "storage_bucket": "careerapp-efe03.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:947029120117:android:0178b0bcdabea5478e543c",
+        "android_client_info": {
+          "package_name": "com.example.ai_career_guide"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "947029120117-qrp43e4i2lm046gclo5bj4pt1l6tsto4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBvWVX6kxNI4_035FY-hPpMY8XD4SA0QNM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "947029120117-qrp43e4i2lm046gclo5bj4pt1l6tsto4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

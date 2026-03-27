@@ -1,0 +1,13 @@
+﻿00:00 +0: loading C:/MOBILE DEVLOPMENT/ai_career_guide/test/features/bot/pathway_iq_engine_test.dart
+00:00 +0: PathwayIQEngine Onboarding Flow startSession should return Q1 and set onboardingStep to 1
+00:00 +1: PathwayIQEngine Onboarding Flow answering Q1 sets class and transitions to Q2
+00:00 +2: PathwayIQEngine Onboarding Flow answering Q2 sets subject and transitions to Q3
+00:00 +3: PathwayIQEngine Onboarding Flow answering Q3 completes onboarding and shows recommendations
+00:00 +4: PathwayIQEngine Post-Onboarding picking a career track triggers deep dive and skill gap
+00:00 +5: PathwayIQEngine Post-Onboarding answering skill gap triggers final analysis
+00:00 +6: PathwayIQEngine Post-Onboarding requesting roadmap returns roadmap card
+00:00 +7: PathwayIQEngine Post-Onboarding requesting alternate you returns simulation
+00:00 +8: PathwayIQEngine Post-Onboarding restarting session resets everything
+00:00 +9: PathwayIQEngine Domain Knowledge responds correctly to JEE query
+00:00 +10: PathwayIQEngine Domain Knowledge responds correctly to salary query
+00:00 +11: All tests passed!

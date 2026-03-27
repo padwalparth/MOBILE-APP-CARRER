@@ -1,0 +1,112 @@
+[
+  {
+    "id": 1,
+    "name": "NSP Post Matric Scholarship for Minorities",
+    "states": ["All"],
+    "grades": ["11", "12", "College"],
+    "board": ["CBSE", "ICSE", "State Board"],
+    "category": "Minority",
+    "income_limit": 200000,
+    "deadline": "November 30",
+    "url": "https://scholarships.gov.in"
+  },
+  {
+    "id": 2,
+    "name": "Swami Vivekananda Merit Cum Means Scholarship",
+    "states": ["West Bengal"],
+    "grades": ["11", "12", "College"],
+    "board": ["State Board", "CBSE", "ICSE"],
+    "category": "All",
+    "income_limit": 250000,
+    "deadline": "January 31",
+    "url": "https://svmcm.wbhed.gov.in"
+  },
+  {
+    "id": 3,
+    "name": "Dr. Ambedkar Post Matric Scholarship for EBC",
+    "states": ["All"],
+    "grades": ["11", "12", "College"],
+    "board": ["CBSE", "State Board", "ICSE"],
+    "category": "EBC",
+    "income_limit": 100000,
+    "deadline": "October 31",
+    "url": "https://socialjustice.gov.in"
+  },
+  {
+    "id": 4,
+    "name": "Vidyadhan Scholarship Program",
+    "states": ["Bihar", "Maharashtra", "Tamil Nadu"],
+    "grades": ["11", "12"],
+    "board": ["State Board"],
+    "category": "All",
+    "income_limit": 200000,
+    "deadline": "August 15",
+    "url": "https://www.vidyadhan.org"
+  },
+  {
+    "id": 5,
+    "name": "ONGC Foundation Scholarship for OBC/SC/ST",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "OBC",
+    "income_limit": 200000,
+    "deadline": "March 15",
+    "url": "https://www.ongcscholar.org"
+  },
+  {
+    "id": 6,
+    "name": "Central Sector Scheme of Scholarships for College",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["CBSE", "ICSE", "State Board"],
+    "category": "All",
+    "income_limit": 800000,
+    "deadline": "December 31",
+    "url": "https://scholarships.gov.in"
+  },
+  {
+    "id": 7,
+    "name": "Reliance Foundation Undergraduate Scholarships",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 1500000,
+    "deadline": "October 15",
+    "url": "https://scholarships.reliancefoundation.org"
+  },
+  {
+    "id": 8,
+    "name": "Oasis Scholarship (Pre and Post Matric)",
+    "states": ["West Bengal"],
+    "grades": ["9", "10", "11", "12", "College"],
+    "board": ["State Board", "CBSE"],
+    "category": "SC",
+    "income_limit": 250000,
+    "deadline": "February 28",
+    "url": "https://oasis.gov.in"
+  },
+  {
+    "id": 9,
+    "name": "MahaDBT Scholarship",
+    "states": ["Maharashtra"],
+    "grades": ["11", "12", "College"],
+    "board": ["State Board"],
+    "category": "All",
+    "income_limit": 800000,
+    "deadline": "March 31",
+    "url": "https://mahadbtmahait.gov.in"
+  },
+  {
+    "id": 10,
+    "name": "Bihar Post Matric Scholarship",
+    "states": ["Bihar"],
+    "grades": ["11", "12", "College"],
+    "board": ["State Board"],
+    "category": "SC",
+    "income_limit": 250000,
+    "deadline": "December 31",
+    "url": "https://pmsonline.bih.nic.in"
+  }
+]

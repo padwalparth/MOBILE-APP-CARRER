@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/exam_entity.dart';
 
 class ExamModel extends EntranceExam {
@@ -7,29 +6,59 @@ class ExamModel extends EntranceExam {
     required super.name,
     required super.description,
     required super.date,
+    super.registrationDeadline,
     required super.category,
     required super.websiteUrl,
+    super.mockTestLink,
+    super.practiceQuestions,
+    super.minPercentage,
+    super.requiredSubjects,
+    super.syllabus,
+    super.applicationFee,
+    super.eligibilityCriteria,
   });
 
-  factory ExamModel.fromSnapshot(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  // ── From Supabase row ────────────────────────────────────────────────────
+  factory ExamModel.fromSupabase(Map<String, dynamic> row) {
     return ExamModel(
-      id: doc.id,
-      name: data['name'] ?? '',
-      description: data['description'] ?? '',
-      date: (data['date'] as Timestamp).toDate(),
-      category: data['category'] ?? '',
-      websiteUrl: data['websiteUrl'] ?? '',
+      id: row['id']?.toString() ?? '',
+      name: row['name'] ?? '',
+      description: row['description'] ?? '',
+      date: DateTime.tryParse(row['exam_date'] ?? '') ?? DateTime.now(),
+      registrationDeadline: row['registration_deadline'] != null
+          ? DateTime.tryParse(row['registration_deadline'])
+          : null,
+      category: row['category'] ?? '',
+      websiteUrl: row['website_url'] ?? '',
+      mockTestLink: row['mock_test_link'],
+      practiceQuestions: row['practice_questions'] != null
+          ? List<String>.from(row['practice_questions'])
+          : null,
+      minPercentage: (row['min_percentage'] as num?)?.toDouble(),
+      requiredSubjects: row['required_subjects'] != null
+          ? List<String>.from(row['required_subjects'])
+          : null,
+      syllabus: row['syllabus'],
+      applicationFee: row['application_fee'],
+      eligibilityCriteria: row['eligibility_criteria'],
     );
   }
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toSupabase() {
     return {
       'name': name,
       'description': description,
-      'date': Timestamp.fromDate(date),
+      'exam_date': date.toIso8601String(),
+      'registration_deadline': registrationDeadline?.toIso8601String(),
       'category': category,
-      'websiteUrl': websiteUrl,
+      'website_url': websiteUrl,
+      'mock_test_link': mockTestLink,
+      'practice_questions': practiceQuestions,
+      'min_percentage': minPercentage,
+      'required_subjects': requiredSubjects,
+      'syllabus': syllabus,
+      'application_fee': applicationFee,
+      'eligibility_criteria': eligibilityCriteria,
     };
   }
 
@@ -39,8 +68,16 @@ class ExamModel extends EntranceExam {
       name: exam.name,
       description: exam.description,
       date: exam.date,
+      registrationDeadline: exam.registrationDeadline,
       category: exam.category,
       websiteUrl: exam.websiteUrl,
+      mockTestLink: exam.mockTestLink,
+      practiceQuestions: exam.practiceQuestions,
+      minPercentage: exam.minPercentage,
+      requiredSubjects: exam.requiredSubjects,
+      syllabus: exam.syllabus,
+      applicationFee: exam.applicationFee,
+      eligibilityCriteria: exam.eligibilityCriteria,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/colors.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_field.dart';
+import '../widgets/social_auth_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -22,12 +23,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildSimpleToggle(String title, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
-      child: Text(
-        title,
-        style: TextStyle(
-          color: isSelected ? AppColors.primary : AppColors.textSecondaryLight,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 14,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.primary.withOpacity(0.5) : Colors.transparent,
+          ),
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            color: isSelected ? AppColors.primary : AppColors.textSecondary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 14,
+          ),
         ),
       ),
     );
@@ -54,21 +66,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.listen(authControllerProvider, (previous, next) {
       if (next.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.error ?? 'Unknown error'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(next.error ?? 'Unknown error'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
         );
       }
 
-      // Only react when a login attempt has finished: loading -> not loading with a user
       final wasLoading = previous?.isLoading == true;
       final finishedLoading = wasLoading && !next.isLoading;
 
       if (finishedLoading && next.user != null && next.error == null) {
-        if (next.user!.role == 'admin') {
+        final role = next.user!.role;
+        print('DEBUG: Login success, identified role: $role');
+        
+        if (role == 'admin') {
           context.go('/admin');
-        } else if (next.user!.hasCompletedOnboarding) {
-          context.go('/main');
-        } else {
-          context.go('/basic-info');
+        } else if (role == 'counselor') {
+          context.go('/counselor');
+        } else if (role == 'student') {
+          if (next.user!.hasCompletedOnboarding) {
+            context.go('/main');
+          } else {
+            context.go('/basic-info');
+          }
         }
       }
     });
@@ -76,141 +99,218 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = ref.watch(authControllerProvider).isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.primary),
-          onPressed: () => context.go('/index-one'),
-        ),
-      ),
-      extendBodyBehindAppBar: true,
-      body: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Logo
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardTheme.color,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withOpacity(0.1),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      )
-                    ],
-                  ),
-                  child: const Icon(Icons.school_rounded, size: 48, color: AppColors.primary),
-                ),
-                const SizedBox(height: 32),
-                
-                // Card
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardTheme.color,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: Colors.grey.shade200),
-                      boxShadow: [
-                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                          Text(
-                            'AI Career Guide',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).textTheme.headlineMedium?.color,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Admin & Student Login',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.textSecondaryLight, fontSize: 14),
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildSimpleToggle('Student', _selectedRole == 'student', () => setState(() => _selectedRole = 'student')),
-                              const SizedBox(width: 8),
-                              const Text('|', style: TextStyle(color: Colors.grey)),
-                              const SizedBox(width: 8),
-                              _buildSimpleToggle('Admin', _selectedRole == 'admin', () => setState(() => _selectedRole = 'admin')),
-                            ],
-                          ),
-                        const SizedBox(height: 24),
-                        AuthField(
-                          controller: _emailController,
-                          label: 'Email',
-                          icon: Icons.email_outlined,
-                          validator: (v) => v!.isEmpty ? 'Required' : null,
-                        ),
-                        const SizedBox(height: 16),
-                        AuthField(
-                          controller: _passwordController,
-                          label: 'Password',
-                          icon: Icons.lock_outline,
-                          isPassword: true,
-                          validator: (v) => v!.length < 6 ? 'Min 6 chars' : null,
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton(
-                          onPressed: isLoading ? null : _login,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('LOGIN', style: TextStyle(fontSize: 16)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => context.go('/register'),
-                  child: RichText(
-                    text: const TextSpan(
-                      text: "Don't have an account? ",
-                      style: TextStyle(color: AppColors.textSecondaryLight),
-                      children: [
-                        TextSpan(
-                          text: 'Sign Up',
-                          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // Background Blobs
+          Positioned(
+            top: -50,
+            left: -50,
+            child: Container(
+              width: 250,
+              height: 250,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary.withOpacity(0.05),
+              ),
             ),
           ),
-        ),
+          
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Back Button
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                      onPressed: () => context.go('/'),
+                    ),
+                    const SizedBox(height: 20),
+                    
+                    // Welcome Text
+                    Text(
+                      'Welcome Back',
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -1,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Sign in to continue your career journey',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+
+                    // Auth Form Card
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(32),
+                        border: Border.all(color: AppColors.glassBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.2),
+                            blurRadius: 40,
+                            offset: const Offset(0, 20),
+                          ),
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Role Selection
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _buildSimpleToggle('Student', _selectedRole == 'student', () => setState(() => _selectedRole = 'student')),
+                                  const SizedBox(width: 8),
+                                  _buildSimpleToggle('Counselor', _selectedRole == 'counselor', () => setState(() => _selectedRole = 'counselor')),
+                                  const SizedBox(width: 8),
+                                  _buildSimpleToggle('Admin', _selectedRole == 'admin', () => setState(() => _selectedRole = 'admin')),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 32),
+                            
+                            AuthField(
+                              controller: _emailController,
+                              label: 'Email Address',
+                              icon: Icons.email_rounded,
+                              validator: (v) => v!.isEmpty ? 'Email is required' : null,
+                            ),
+                            const SizedBox(height: 20),
+                            
+                            AuthField(
+                              controller: _passwordController,
+                              label: 'Password',
+                              icon: Icons.lock_rounded,
+                              isPassword: true,
+                              validator: (v) => v!.length < 6 ? 'Password too short' : null,
+                            ),
+                            const SizedBox(height: 12),
+                            
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () => context.go('/forgot-password'),
+                                child: Text(
+                                  'Forgot Password?',
+                                  style: TextStyle(
+                                    color: AppColors.accent,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            
+                            ElevatedButton(
+                              onPressed: isLoading ? null : _login,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 18),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text(
+                                      'SIGN IN',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                              ),
+                              const SizedBox(height: 24),
+                              Row(
+                              children: [
+                                Expanded(child: Divider(color: AppColors.glassBorder)),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: Text('OR', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                                ),
+                                Expanded(child: Divider(color: AppColors.glassBorder)),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: SocialAuthButton(
+                                    label: 'Google',
+                                    icon: Icons.g_mobiledata_rounded,
+                                    onPressed: () => ref.read(authControllerProvider.notifier).signInWithGoogle(),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: SocialAuthButton(
+                                    label: 'Apple',
+                                    icon: Icons.apple_rounded,
+                                    onPressed: () => ref.read(authControllerProvider.notifier).signInWithApple(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    
+                    const SizedBox(height: 32),
+                    
+                    // Sign Up Link
+                    Center(
+                      child: TextButton(
+                        onPressed: () => context.go('/register'),
+                        child: RichText(
+                          text: TextSpan(
+                            text: "New here? ",
+                            style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                            children: [
+                              TextSpan(
+                                text: 'Create Account',
+                                style: TextStyle(
+                                  color: AppColors.accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

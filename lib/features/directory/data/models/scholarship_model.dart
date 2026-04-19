@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/scholarship_entity.dart';
 
 class ScholarshipModel extends ScholarshipEntity {
@@ -13,17 +12,17 @@ class ScholarshipModel extends ScholarshipEntity {
     required super.category,
   });
 
-  factory ScholarshipModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  // ── From Supabase row ────────────────────────────────────────────────────
+  factory ScholarshipModel.fromSupabase(Map<String, dynamic> row) {
     return ScholarshipModel(
-      id: doc.id,
-      title: data['title'] ?? '',
-      provider: data['provider'] ?? '',
-      amount: data['amount'] ?? '',
-      eligibility: data['eligibility'] ?? '',
-      deadline: data['deadline'] ?? '',
-      applyUrl: data['applyUrl'] ?? '',
-      category: data['category'] ?? '',
+      id: row['id']?.toString() ?? '',
+      title: row['title'] ?? '',
+      provider: row['provider'] ?? '',
+      amount: row['amount'] ?? '',
+      eligibility: row['eligibility'] ?? '',
+      deadline: row['deadline'] ?? '',
+      applyUrl: row['apply_url'] ?? '',
+      category: row['category'] ?? '',
     );
   }
 
@@ -40,14 +39,14 @@ class ScholarshipModel extends ScholarshipEntity {
     );
   }
 
-  Map<String, dynamic> toDocument() {
+  Map<String, dynamic> toSupabase() {
     return {
       'title': title,
       'provider': provider,
       'amount': amount,
       'eligibility': eligibility,
       'deadline': deadline,
-      'applyUrl': applyUrl,
+      'apply_url': applyUrl,
       'category': category,
     };
   }

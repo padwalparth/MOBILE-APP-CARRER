@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/colors.dart';
 import '../providers/scholarship_provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 class ScholarshipScreen extends ConsumerStatefulWidget {
   const ScholarshipScreen({super.key});
@@ -12,6 +13,18 @@ class ScholarshipScreen extends ConsumerStatefulWidget {
 }
 
 class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
+  final _incomeController = TextEditingController();
+  final _interestsController = TextEditingController();
+  final _achievementsController = TextEditingController();
+
+  @override
+  void dispose() {
+    _incomeController.dispose();
+    _interestsController.dispose();
+    _achievementsController.dispose();
+    super.dispose();
+  }
+
   final List<Map<String, dynamic>> _steps = [
     {
       'key': 'state',
@@ -62,11 +75,17 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
     final currentStepData = _steps[state.step];
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Scholarship Scout 🎓'),
+        title: const Text(
+          'Scholarship Scout',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Colors.white, letterSpacing: -0.5),
+        ),
+        backgroundColor: AppColors.background,
+        elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
           onPressed: () {
             if (state.step > 0 && state.matches.isEmpty) {
               ref.read(scholarshipProvider.notifier).previousStep();
@@ -86,29 +105,31 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
 
   Widget _buildFormView(ScholarshipState state, Map<String, dynamic> currentStepData) {
     return Padding(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Progress indicator
-          LinearProgressIndicator(
-            value: (state.step + 1) / _steps.length,
-            backgroundColor: Colors.grey.withValues(alpha: 0.2),
-            color: Colors.orangeAccent,
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: (state.step + 1) / _steps.length,
+              backgroundColor: Colors.white.withOpacity(0.05),
+              color: AppColors.primary,
+              minHeight: 8,
+            ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 48),
           Text(
-            'Step ${state.step + 1} of ${_steps.length}',
-            style: const TextStyle(color: AppColors.textSecondaryLight, fontSize: 14),
+            'STEP ${state.step + 1} OF ${_steps.length}',
+            style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             currentStepData['label'],
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.orange),
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 40),
 
           // Input field based on type
           if (currentStepData['type'] == 'select')
@@ -124,21 +145,31 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
                 ? null
                 : () => ref.read(scholarshipProvider.notifier).nextStep(_steps.length),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: Colors.transparent,
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              elevation: 0,
             ),
-            child: state.isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                  )
-                : Text(state.step < _steps.length - 1 ? 'Next' : 'Find Scholarships',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(height: 16),
+            child: Opacity(
+              opacity: (state.isLoading || !_isCurrentStepValid(state, currentStepData['key'])) ? 0.5 : 1.0,
+              child: Ink(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Container(
+                  height: 56,
+                  alignment: Alignment.center,
+                  child: state.isLoading
+                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
+                      : Text(
+                          state.step < _steps.length - 1 ? 'CONTINUE' : 'FIND SCHOLARSHIPS',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1),
+                        ),
+                ),
+              ),
+            ),
+          ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.1),
         ],
       ),
     );
@@ -169,30 +200,24 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
     }
 
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.glassBorder),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: currentValue.isEmpty ? null : currentValue,
-          hint: Padding(
-             padding: const EdgeInsets.symmetric(horizontal: 16),
-             child: Text('Select ${stepData['label']}'),
-          ),
+          dropdownColor: AppColors.surface,
+          hint: Text('Select ${stepData['label']}', style: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 15)),
           isExpanded: true,
-          icon: const Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Icon(Icons.keyboard_arrow_down),
-          ),
+          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+          icon: const Icon(Icons.expand_more_rounded, color: AppColors.primary),
           items: (stepData['options'] as List<String>)
               .map((o) => DropdownMenuItem(
                     value: o,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(o),
-                    ),
+                    child: Text(o),
                   ))
               .toList(),
           onChanged: (val) {
@@ -202,31 +227,59 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
           },
         ),
       ),
-    );
+    ).animate().fadeIn().slideX(begin: 0.1);
   }
 
   Widget _buildTextField(ScholarshipState state, Map<String, dynamic> stepData) {
     final key = stepData['key'];
-    String currentValue = '';
+    TextEditingController controller;
     
     switch (key) {
-      case 'income': currentValue = state.income; break;
-      case 'interests': currentValue = state.interests; break;
-      case 'achievements': currentValue = state.achievements; break;
+      case 'income': controller = _incomeController; break;
+      case 'interests': controller = _interestsController; break;
+      case 'achievements': controller = _achievementsController; break;
+      default: controller = TextEditingController(); // Should not happen
     }
 
-    return TextField(
-      key: ValueKey(key),
-      controller: TextEditingController(text: currentValue)..selection = TextSelection.collapsed(offset: currentValue.length),
-      keyboardType: stepData['type'] == 'number' ? TextInputType.number : TextInputType.text,
-      decoration: InputDecoration(
-        hintText: stepData['placeholder'] ?? stepData['label'],
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        filled: true,
-        fillColor: Theme.of(context).cardTheme.color,
+    // Sync state to controller initially if needed (rare for this flow but safe)
+    if (controller.text != _getValueFromState(state, key)) {
+      controller.text = _getValueFromState(state, key);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.glassBorder),
       ),
-      onChanged: (val) => ref.read(scholarshipProvider.notifier).updateProfileField(key, val),
-    );
+      child: TextField(
+        key: ValueKey(key),
+        controller: controller,
+        keyboardType: stepData['type'] == 'number' ? TextInputType.number : TextInputType.text,
+        style: TextStyle(
+          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black, 
+          fontSize: 16, 
+          fontWeight: FontWeight.w600
+        ),
+        cursorColor: AppColors.primary,
+        decoration: InputDecoration(
+          hintText: stepData['placeholder'] ?? stepData['label'],
+          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 15),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.all(20),
+        ),
+        onChanged: (val) => ref.read(scholarshipProvider.notifier).updateProfileField(key, val),
+      ),
+    ).animate().fadeIn().slideX(begin: 0.1);
+  }
+
+  String _getValueFromState(ScholarshipState state, String key) {
+    switch (key) {
+      case 'income': return state.income;
+      case 'interests': return state.interests;
+      case 'achievements': return state.achievements;
+      default: return '';
+    }
   }
 
   Widget _buildResultsView(List<String> matches, String? error) {
@@ -234,43 +287,57 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
       children: [
         if (error != null)
           Container(
-            padding: const EdgeInsets.all(12),
-            color: Colors.redAccent.withValues(alpha: 0.1),
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.error.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.error.withOpacity(0.3)),
+            ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                const SizedBox(width: 8),
-                Expanded(child: Text(error, style: const TextStyle(color: Colors.orange))),
+                const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 20),
+                const SizedBox(width: 12),
+                Expanded(child: Text(error, style: const TextStyle(color: AppColors.error, fontSize: 13, fontWeight: FontWeight.w600))),
               ],
             ),
-          ),
+          ).animate().fadeIn(),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(24),
+            physics: const BouncingScrollPhysics(),
             itemCount: matches.length,
             itemBuilder: (context, index) {
-              return Card(
-                elevation: 2,
-                margin: const EdgeInsets.only(bottom: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.orange.withValues(alpha: 0.3))),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: _parseMarkdown(matches[index]),
+              return Container(
+                margin: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.glassBorder),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
-              );
+                child: _parseMarkdown(matches[index]),
+              ).animate().fadeIn(delay: (index * 100).ms).slideY(begin: 0.1);
             },
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(24.0),
           child: OutlinedButton(
             onPressed: () => ref.read(scholarshipProvider.notifier).reset(),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              side: const BorderSide(color: Colors.orange),
+              minimumSize: const Size(double.infinity, 56),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              side: BorderSide(color: AppColors.primary.withOpacity(0.5)),
             ),
-            child: const Text('Start New Search', style: TextStyle(color: Colors.orange)),
+            child: const Text('START NEW SEARCH', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 1)),
           ),
         ),
       ],
@@ -292,7 +359,7 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
       }
       
       // Simple bold parsing **text**
-      final boldRegex = RegExp(r'\*\*(.*?)\*\*');
+      final boldRegex = RegExp(r'(?:\*\*|__)(.+?)(?:\*\*|__)');
       int lastIndex = 0;
       
       for (final match in boldRegex.allMatches(line)) {
@@ -301,7 +368,7 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
         }
         spans.add(TextSpan(
           text: match.group(1),
-          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
+          style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.secondary, fontSize: 15),
         ));
         lastIndex = match.end;
       }
@@ -315,7 +382,7 @@ class _ScholarshipScreenState extends ConsumerState<ScholarshipScreen> {
 
     return RichText(
       text: TextSpan(
-        style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 14, height: 1.5),
+        style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 14, height: 1.6, fontWeight: FontWeight.w500),
         children: spans,
       ),
     );

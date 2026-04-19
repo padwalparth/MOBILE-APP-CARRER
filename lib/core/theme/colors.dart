@@ -1,55 +1,48 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Backgrounds
-  static const Color background = Color(0xFF050511); // Deep Space
-  static const Color surface = Color(0xFF0A0A1A); // Dark Void
-  static const Color card = Color(0xFF13132B); // Nebula Card
-
-  // Primary & Accents
-  static const Color primary = Color(0xFF7B2CBF); // Neon Violet
-  static const Color secondary = Color(0xFF00F0FF); // Electric Cyan
-  static const Color accent = Color(0xFFFF007A); // Laser Magenta
-
-  // Neons
-  static const Color neonCyan = Color(0xFF00FFFF); 
-  static const Color neonPink = Color(0xFFFF00A0); 
-  static const Color neonGreen = Color(0xFF00E676); 
-  static const Color neonGold = Color(0xFFFFD700); 
-  static const Color neonPurple = Color(0xFF9D4EDD); 
-
-  // Text
-  static const Color textPrimary = Color(0xFFF8FAFC); 
-  static const Color textSecondary = Color(0xFFA0AABF); 
-  static const Color textTertiary = Color(0xFF717C99); 
+  // Backgrounds - Deep Obsidian
+  static const Color background = Color(0xFF0A0A0A); 
+  static const Color surface = Color(0xFF161616); 
+  static const Color card = Color(0xFF1E1E1E); 
+  
+  // Primary & Accents - Cyber-Lime & Neon-Rose
+  static const Color primary = Color(0xFFD4FF00); // IT-Lime / Cyber Lime
+  static const Color secondary = Color(0xFFFF007A); // Neon Rose
+  static const Color accent = Color(0xFF00F0FF); // Electric Cyan
+  
+  // Text - High Contrast
+  static const Color textPrimary = Color(0xFFFFFFFF); 
+  static const Color textSecondary = Color(0xFFB3B3B3); 
+  static const Color textTertiary = Color(0xFF666666); 
 
   // Status
-  static const Color success = Color(0xFF00E676);
-  static const Color error = Color(0xFFFF3366);
-  static const Color warning = Color(0xFFFFC107);
-  static const Color info = Color(0xFF00B4D8);
+  static const Color success = Color(0xFF00FF94);
+  static const Color error = Color(0xFFFF4D4D);
+  static const Color warning = Color(0xFFFFB300);
+  static const Color info = Color(0xFF00F0FF);
   
-  // Glassmorphism
-  static const Color glass = Color(0x3313132B); // 20% opacity card
-  static const Color glassBorder = Color(0x1AFFFFFF); // 10% opacity white
+  // Glassmorphism - Premium Frosted
+  static const Color glass = Color(0x1AFFFFFF); 
+  static const Color glassBorder = Color(0x33FFFFFF); 
 
-  // Light Theme Colors
-  static const Color backgroundLight = Color(0xFFF8FAFF); 
-  static const Color surfaceLight = Color(0xFFFFFFFF); 
-  static const Color textPrimaryLight = Color(0xFF0A0F2C); 
-  static const Color textSecondaryLight = Color(0xFF64748B); 
+  // Light Theme Colors (Clean Pro)
+  static const Color backgroundLight = Color(0xFFFFFFFF); 
+  static const Color surfaceLight = Color(0xFFF5F5F7); 
+  static const Color textPrimaryLight = Color(0xFF000000); 
+  static const Color textSecondaryLight = Color(0xFF86868B); 
   static const Color cardLight = Color(0xFFFFFFFF); 
 
-  // Gradients
+  // Gradients - Cyber Glow
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: const [primary, accent],
+    colors: [primary, Color(0xFFA6CC00)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  static const LinearGradient accentGradient = LinearGradient(
-    colors: const [secondary, primary],
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
+  static const LinearGradient cyberGradient = LinearGradient(
+    colors: [secondary, accent],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
   );
 }

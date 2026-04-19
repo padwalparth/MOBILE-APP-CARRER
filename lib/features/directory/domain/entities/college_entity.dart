@@ -8,6 +8,8 @@ class CollegeEntity extends Equatable {
   final double rating;
   final String website;
   final bool isGovernment;
+  final List<String> categories; // e.g., ['Engineering', 'Medical']
+  final List<String> streams; // e.g., ['Science', 'Arts']
 
   const CollegeEntity({
     required this.id,
@@ -17,8 +19,10 @@ class CollegeEntity extends Equatable {
     required this.rating,
     required this.website,
     this.isGovernment = false,
+    this.categories = const [],
+    this.streams = const [],
   });
 
   @override
-  List<Object?> get props => [id, name, location, affiliation, rating, website, isGovernment];
+  List<Object?> get props => [id, name, location, affiliation, rating, website, isGovernment, categories, streams];
 }

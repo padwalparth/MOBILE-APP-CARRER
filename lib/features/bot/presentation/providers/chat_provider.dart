@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/chat_message.dart';
+import '../../data/models/chat_message_model.dart';
+import '../../data/models/chat_session_model.dart';
 import '../../data/repositories/chat_repository_impl.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
@@ -10,32 +12,40 @@ final chatRepositoryProvider = Provider<ChatRepositoryImpl>((ref) {
 
 class ChatState {
   final bool isLoading;
+  final bool isStreaming;
   final List<ChatMessage> messages;
   final bool isMockInterview;
   final String? selectedChatId;
-  final List<Map<String, dynamic>> historicalSessions;
+  final List<ChatSession> historicalSessions;
+  final List<String> suggestedQuestions;
 
   const ChatState({
     this.isLoading = false,
+    this.isStreaming = false,
     this.messages = const [],
     this.isMockInterview = false,
     this.selectedChatId,
     this.historicalSessions = const [],
+    this.suggestedQuestions = const [],
   });
 
   ChatState copyWith({
     bool? isLoading,
+    bool? isStreaming,
     List<ChatMessage>? messages,
     bool? isMockInterview,
     String? selectedChatId,
-    List<Map<String, dynamic>>? historicalSessions,
+    List<ChatSession>? historicalSessions,
+    List<String>? suggestedQuestions,
   }) {
     return ChatState(
       isLoading: isLoading ?? this.isLoading,
+      isStreaming: isStreaming ?? this.isStreaming,
       messages: messages ?? this.messages,
       isMockInterview: isMockInterview ?? this.isMockInterview,
       selectedChatId: selectedChatId ?? this.selectedChatId,
       historicalSessions: historicalSessions ?? this.historicalSessions,
+      suggestedQuestions: suggestedQuestions ?? this.suggestedQuestions,
     );
   }
 }
@@ -51,65 +61,29 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<void> _init() async {
     final user = _ref.read(authStateChangesProvider).value;
     final uid = user?.id ?? 'guest';
+    
+    // Start with welcome message
     final welcome = await _repository.startSession(uid);
     state = state.copyWith(messages: [welcome]);
-    _loadHistoricalSessions(uid);
-  }
-
-  void _loadHistoricalSessions(String uid) {
-    if (uid == 'guest') return;
     
-    FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('chat_sessions')
-        .orderBy('updatedAt', descending: true)
-        .snapshots()
-        .listen((snapshot) {
-      final sessions = snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList();
-      if (mounted) {
-        state = state.copyWith(historicalSessions: sessions);
-      }
-    });
+    await loadHistoricalSessions();
   }
 
-  Future<void> _saveSessionToFirestore() async {
+  Future<void> loadHistoricalSessions() async {
     final user = _ref.read(authStateChangesProvider).value;
     if (user == null) return;
-
-    final uid = user.id;
-    final chatId = state.selectedChatId ?? DateTime.now().millisecondsSinceEpoch.toString();
     
-    if (state.selectedChatId == null) {
-      state = state.copyWith(selectedChatId: chatId);
-    }
-
-    final title = state.messages.length > 1 ? state.messages[1].text : 'New Conversation';
-    final truncatedTitle = title.length > 30 ? '${title.substring(0, 30)}...' : title;
-
-    try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('chat_sessions')
-          .doc(chatId)
-          .set({
-        'title': truncatedTitle,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'messages': state.messages.map((m) => {
-          'id': m.id,
-          'text': m.text,
-          'isUser': m.isUser,
-          'timestamp': m.timestamp.toIso8601String(),
-          'messageType': m.messageType.toString(),
-        }).toList(),
-      }, SetOptions(merge: true));
-    } catch (_) {}
+    final sessions = await _repository.getSessions(user.id);
+    state = state.copyWith(historicalSessions: sessions);
   }
 
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
 
+    final user = _ref.read(authStateChangesProvider).value;
+    final uid = user?.id ?? 'guest';
+
+    // 1. Add user message
     final userMsg = ChatMessage(
       id: DateTime.now().toString(),
       text: text,
@@ -120,24 +94,161 @@ class ChatNotifier extends StateNotifier<ChatState> {
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isLoading: true,
+      suggestedQuestions: [], // Reset suggestions
     );
 
-    try {
-      final user = _ref.read(authStateChangesProvider).value;
-      final uid = user?.id ?? 'guest';
-      final response = await _repository.sendMessage(text, uid: uid);
+    // 2. Check for escalation BEFORE AI processing/streaming
+    final escalation = _repository.checkEscalation(text);
+    if (escalation != null) {
       state = state.copyWith(
-        messages: [...state.messages, response],
+        messages: [...state.messages, escalation],
         isLoading: false,
       );
-      _saveSessionToFirestore();
-    } catch (_) {
-      state = state.copyWith(isLoading: false);
+      await _persistSession();
+      return;
+    }
+
+    try {
+      // 2. Decide if we should stream (usually for freeform/interview phases)
+      // For now, we'll try streaming by default for freeform text responses
+      
+      // Add placeholder for bot response
+      final botMsgId = (DateTime.now().millisecondsSinceEpoch + 1).toString();
+      final botPlaceholder = ChatMessage(
+        id: botMsgId,
+        text: '',
+        isUser: false,
+        timestamp: DateTime.now(),
+      );
+      
+      state = state.copyWith(
+        messages: [...state.messages, botPlaceholder],
+        isStreaming: true,
+        isLoading: false,
+      );
+
+      String fullResponse = "";
+      
+      await for (final chunk in _repository.streamMessage(text, uid: uid)) {
+        fullResponse += chunk;
+        
+        // Update the last message text
+        final updatedMessages = List<ChatMessage>.from(state.messages);
+        final lastIdx = updatedMessages.length - 1;
+        updatedMessages[lastIdx] = ChatMessage(
+          id: botMsgId,
+          text: _cleanSuggestions(fullResponse),
+          isUser: false,
+          timestamp: updatedMessages[lastIdx].timestamp,
+          // If the engine returned special types during stream (unlikely but possible), 
+          // we'd handle them here.
+        );
+        
+        state = state.copyWith(messages: updatedMessages);
+      }
+
+      // 3. Finalize and extract suggestions
+      final suggestions = _extractSuggestions(fullResponse);
+      state = state.copyWith(
+        isStreaming: false,
+        suggestedQuestions: suggestions,
+      );
+
+      // 4. Persistence
+      await _persistSession();
+      
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false, 
+        isStreaming: false,
+        messages: [...state.messages, ChatMessage(
+          id: 'error',
+          text: "Sorry, I lost my connection. 🔌 $e",
+          isUser: false,
+          timestamp: DateTime.now(),
+        )]
+      );
     }
   }
 
-  /// Lets the user tap a quick-reply chip — same as typing it.
-  Future<void> sendQuickReply(String reply) => sendMessage(reply);
+  String _cleanSuggestions(String text) {
+    if (text.contains('[SUGGESTIONS]')) {
+      return text.split('[SUGGESTIONS]')[0].trim();
+    }
+    return text;
+  }
+
+  List<String> _extractSuggestions(String text) {
+    if (text.contains('[SUGGESTIONS]')) {
+      final parts = text.split('[SUGGESTIONS]');
+      if (parts.length > 1) {
+        return parts[1]
+            .split('|')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+    }
+    return [];
+  }
+
+  Future<void> _persistSession() async {
+    final user = _ref.read(authStateChangesProvider).value;
+    if (user == null) return;
+
+    final sessionId = state.selectedChatId ?? DateTime.now().millisecondsSinceEpoch.toString();
+    
+    // Convert current messages to models for saving
+    final messageModels = state.messages.map((m) => ChatMessageModel(
+      id: m.id,
+      text: m.text,
+      isUser: m.isUser,
+      timestamp: m.timestamp,
+      messageType: m.messageType,
+      careerTracks: m.careerTracks,
+      quickReplies: m.quickReplies,
+      roadmapMilestones: m.roadmapMilestones,
+      skillGapResult: m.skillGapResult,
+    )).toList();
+
+    // Generate title from first non-onboarding user message
+    String title = 'New Conversation';
+    for (var m in state.messages) {
+      if (m.isUser) {
+        title = m.text.length > 30 ? '${m.text.substring(0, 30)}...' : m.text;
+        break;
+      }
+    }
+
+    final session = ChatSession(
+      id: sessionId,
+      title: title,
+      messages: messageModels,
+      currentPhase: 'freeform', // Should ideally pull from engine
+      onboardingStep: 4,
+      lastActive: DateTime.now(),
+    );
+
+    await _repository.saveSession(user.id, session);
+    state = state.copyWith(selectedChatId: sessionId);
+    await loadHistoricalSessions();
+  }
+
+  Future<void> createNewChat() async {
+    state = const ChatState();
+    await _init();
+  }
+
+  Future<void> selectSession(ChatSession session) async {
+    state = state.copyWith(
+      selectedChatId: session.id,
+      messages: session.messages,
+      isLoading: false,
+      isStreaming: false,
+      isMockInterview: false,
+      suggestedQuestions: [],
+    );
+  }
 
   Future<void> toggleMockInterview() async {
     final newState = !state.isMockInterview;
@@ -146,7 +257,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
     state = state.copyWith(isMockInterview: newState);
 
     if (newState) {
-      // Trigger initial recruiter greeting
       await sendMessage("Start mock interview");
     } else {
       final msg = ChatMessage(
@@ -159,25 +269,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  void clearChat() {
-    state = const ChatState();
-    _init(); // Will fetch historical sessions automatically on re-init
-  }
-
-  void loadSession(String sessionId, List<dynamic> previousMessages) {
-    final parsedMessages = previousMessages.map((m) => ChatMessage(
-      id: m['id'],
-      text: m['text'],
-      isUser: m['isUser'],
-      timestamp: DateTime.parse(m['timestamp']),
-    )).toList();
-    
-    state = state.copyWith(
-      selectedChatId: sessionId,
-      messages: parsedMessages,
-      isMockInterview: false,
-    );
-  }
+  Future<void> sendQuickReply(String reply) => sendMessage(reply);
 }
 
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {

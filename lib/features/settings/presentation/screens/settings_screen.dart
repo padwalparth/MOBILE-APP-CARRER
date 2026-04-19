@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/theme/colors.dart';
 import '../providers/theme_provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -17,15 +18,23 @@ class SettingsScreen extends ConsumerWidget {
     final user = authState.value;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Profile & Settings'),
-        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+        backgroundColor: AppColors.background,
         elevation: 0,
+        title: const Text(
+          'PROFILE & SETTINGS',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, letterSpacing: 2),
+        ),
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+          onPressed: () => context.pop(),
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        physics: const BouncingScrollPhysics(),
         children: [
           // Profile Header
           Center(
@@ -39,133 +48,145 @@ class SettingsScreen extends ConsumerWidget {
                       height: 100,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Theme.of(context).cardTheme.color,
-                        border: Border.all(color: AppColors.primary, width: 2),
+                        color: AppColors.surface,
+                        border: Border.all(color: AppColors.primary.withOpacity(0.5), width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withOpacity(0.3),
-                            blurRadius: 20,
+                            color: AppColors.primary.withOpacity(0.2),
+                            blurRadius: 30,
                             spreadRadius: 5,
                           ),
                         ],
                       ),
-                      child: Icon(Icons.person, size: 50, color: AppColors.textSecondaryLight),
+                      child: Icon(Icons.person_rounded, size: 50, color: Colors.white.withOpacity(0.2)),
                     ),
                     Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.neonCyan,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
                         shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white24),
                       ),
-                      child: const Icon(Icons.edit, size: 16, color: Colors.black),
+                      child: const Icon(Icons.edit_rounded, size: 16, color: Colors.white),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 Text(
-                  user?.name ?? 'Student Name',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).textTheme.titleLarge?.color,
+                  user?.name?.toUpperCase() ?? 'STUDENT NAME',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: -0.5,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  user?.email ?? 'student@example.com',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondaryLight,
+                  user?.email?.toLowerCase() ?? 'student@example.com',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withOpacity(0.4),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
-            ),
+            ).animate().fadeIn(duration: 600.ms).scale(begin: const Offset(0.9, 0.9)),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 48),
 
-          _buildSectionHeader(context, 'App Settings'),
+          _buildSectionHeader('APP SETTINGS'),
           _buildSettingsTile(
             context: context,
             title: 'Dark Mode',
-            subtitle: 'Toggle app theme',
-            icon: isDark ? Icons.dark_mode : Icons.light_mode,
+            subtitle: 'Toggle premium dark theme',
+            icon: Icons.dark_mode_rounded,
             trailing: Switch(
               value: isDark,
               onChanged: (value) {
                 ref.read(themeProvider.notifier).toggleTheme(value);
               },
               activeColor: AppColors.primary,
+              activeTrackColor: AppColors.primary.withOpacity(0.3),
             ),
-          ),
-          const SizedBox(height: 16),
+          ).animate().fadeIn(delay: 100.ms).slideX(begin: 0.1),
+          
           _buildSettingsTile(
             context: context,
             title: 'Notifications',
-            subtitle: 'Manage alerts',
-            icon: Icons.notifications_none,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textSecondary),
+            subtitle: 'Manage your career alerts',
+            icon: Icons.notifications_rounded,
+            trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white.withOpacity(0.2)),
             onTap: () => context.push('/notifications'),
-          ),
+          ).animate().fadeIn(delay: 200.ms).slideX(begin: 0.1),
           
-          const SizedBox(height: 24),
-          _buildSectionHeader(context, 'Account'),
+          const SizedBox(height: 32),
+          _buildSectionHeader('ACCOUNT'),
           _buildSettingsTile(
             context: context,
             title: 'Edit Profile',
-            subtitle: 'Update personal details',
-            icon: Icons.person_outline,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textSecondary),
+            subtitle: 'Update your personal details',
+            icon: Icons.person_outline_rounded,
+            trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white.withOpacity(0.2)),
             onTap: () => context.push('/edit-profile'),
-          ),
-          const SizedBox(height: 16),
+          ).animate().fadeIn(delay: 300.ms).slideX(begin: 0.1),
+          
+          _buildSettingsTile(
+            context: context,
+            title: 'Privacy & Safety',
+            subtitle: 'Manage your AI data & parental consent',
+            icon: Icons.security_rounded,
+            trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white.withOpacity(0.2)),
+            onTap: () => context.push('/privacy'),
+          ).animate().fadeIn(delay: 350.ms).slideX(begin: 0.1),
+          
           _buildSettingsTile(
             context: context,
             title: 'Update Interests',
-            subtitle: 'Change your career field (${user?.interestField ?? 'Not set'})',
-            icon: Icons.star_border,
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textSecondary),
+            subtitle: 'Career field: ${user?.interestField ?? 'Not set'}',
+            icon: Icons.auto_awesome_rounded,
+            trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white.withOpacity(0.2)),
             onTap: () => _showInterestsDialog(context, ref, user?.interestField),
-          ),
-          const SizedBox(height: 16),
+          ).animate().fadeIn(delay: 400.ms).slideX(begin: 0.1),
+          
           if (user?.role == 'admin') ...[
-            const SizedBox(height: 16),
             _buildSettingsTile(
               context: context,
               title: 'Admin Dashboard',
-              subtitle: 'Manage Content',
-              icon: Icons.admin_panel_settings,
+              subtitle: 'Manage Application Content',
+              icon: Icons.admin_panel_settings_rounded,
               iconColor: Colors.purpleAccent,
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textSecondary),
+              trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white.withOpacity(0.2)),
               onTap: () => context.push('/admin'),
-            ),
+            ).animate().fadeIn(delay: 500.ms).slideX(begin: 0.1),
           ],
-          const SizedBox(height: 16),
+          
           _buildSettingsTile(
             context: context,
             title: 'Log Out',
-            subtitle: 'Sign out of your account',
-            icon: Icons.logout,
+            subtitle: 'Sign out of your session',
+            icon: Icons.logout_rounded,
             iconColor: AppColors.error,
             trailing: const SizedBox.shrink(),
             onTap: () {
               ref.read(authControllerProvider.notifier).signOut();
             },
-          ),
+          ).animate().fadeIn(delay: 600.ms).slideX(begin: 0.1),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
+  Widget _buildSectionHeader(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      padding: const EdgeInsets.only(bottom: 16, left: 4),
       child: Text(
-        title.toUpperCase(),
+        title,
         style: TextStyle(
-          color: AppColors.textSecondaryLight,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1.2,
+          color: AppColors.primary.withOpacity(0.8),
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 2,
         ),
       ),
     );
@@ -181,33 +202,35 @@ class SettingsScreen extends ConsumerWidget {
     VoidCallback? onTap,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.glassBorder),
       ),
       child: ListTile(
         onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: (iconColor ?? AppColors.primary).withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: iconColor ?? AppColors.primary, size: 20),
+          child: Icon(icon, color: iconColor ?? AppColors.primary, size: 22),
         ),
         title: Text(
           title,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
             fontSize: 16,
-            color: Theme.of(context).textTheme.bodyLarge?.color,
+            color: Colors.white,
+            letterSpacing: -0.3,
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+          style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.3), fontWeight: FontWeight.w500),
         ),
         trailing: trailing,
       ),
@@ -220,42 +243,48 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Select Interest Field'),
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: AppColors.glassBorder)),
+        title: const Text('SELECT INTEREST FIELD', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 1)),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
             shrinkWrap: true,
             itemCount: categories.length,
+            physics: const BouncingScrollPhysics(),
             itemBuilder: (context, index) {
               final category = categories[index];
-              return ListTile(
-                title: Text(category),
-                leading: Radio<String>(
-                  value: category,
-                  groupValue: currentInterest,
-                  onChanged: (value) {
-                    if (value != null) {
-                      ref.read(authControllerProvider.notifier).updateInterest(value);
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Interests updated to $value')),
-                      );
-                    }
+              final isSelected = category == currentInterest;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary.withOpacity(0.1) : AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: isSelected ? AppColors.primary : AppColors.glassBorder),
+                ),
+                child: ListTile(
+                  title: Text(category, style: TextStyle(color: isSelected ? Colors.white : Colors.white70, fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500)),
+                  trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20) : null,
+                  onTap: () {
+                    ref.read(authControllerProvider.notifier).updateInterest(category);
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: AppColors.primary,
+                        content: Text('Interests updated to $category', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    );
                   },
                 ),
-                onTap: () {
-                  ref.read(authControllerProvider.notifier).updateInterest(category);
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Interests updated to $category')),
-                  );
-                },
               );
             },
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('CANCEL', style: TextStyle(color: Colors.white.withOpacity(0.3), fontWeight: FontWeight.w800, fontSize: 12)),
+          ),
         ],
       ),
     );

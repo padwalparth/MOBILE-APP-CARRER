@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/exam_entity.dart';
 import '../../domain/repositories/exam_repository.dart';
@@ -8,7 +7,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Dependency Injection
 final examRepositoryProvider = Provider<ExamRepository>((ref) {
-  return ExamRepositoryImpl(FirebaseFirestore.instance);
+  return ExamRepositoryImpl();
 });
 
 final getExamsUseCaseProvider = Provider((ref) {
@@ -19,7 +18,7 @@ final getExamsUseCaseProvider = Provider((ref) {
 final examListProvider = StreamProvider<List<EntranceExam>>((ref) {
   final userAsync = ref.watch(authStateChangesProvider);
   final category = userAsync.maybeWhen(
-    data: (user) => user?.interestField,
+    data: (user) => user?.interestField?.trim(),
     orElse: () => null,
   );
   

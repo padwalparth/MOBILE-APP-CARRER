@@ -1,262 +1,204 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:ai_career_guide/core/services/supabase_service.dart';
+
+enum SeedErrorCategory {
+  none,
+  permissionDenied,
+  authProtected, // Foreign key to auth.users
+  duplicate,
+  other
+}
+
+class SeedResult {
+  final bool success;
+  final String? error;
+  final SeedErrorCategory category;
+
+  SeedResult({required this.success, this.error, this.category = SeedErrorCategory.none});
+}
 
 class DataSeeder {
-  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static SupabaseClient get _db => SupabaseService.client;
 
-  static Future<void> seedData() async {
-    await seedColleges();
-    await seedExams();
-    await seedCourses();
-    await seedScholarships();
+  static Future<Map<String, SeedResult>> seedData() async {
+    final results = <String, SeedResult>{};
+    
+    results['colleges'] = await _runStep('Colleges', seedColleges);
+    results['exams'] = await _runStep('Exams', seedExams);
+    results['courses'] = await _runStep('Courses', seedCourses);
+    results['scholarships'] = await _runStep('Scholarships', seedScholarships);
+    results['students'] = await _runStep('Students', seedStudents);
+    results['counselors'] = await _runStep('Counselors', seedCounselors);
+    results['reviews'] = await _runStep('Reviews', seedReviews);
+    results['chat_sessions'] = await _runStep('ChatSessions', seedChatSessions);
+    results['security_logs'] = await _runStep('SecurityLogs', seedSecurityLogs);
+    
+    return results;
   }
 
-  static Future<void> seedColleges() async {
-    final List<Map<String, dynamic>> colleges = [
-      {'name': 'Indian Institute of Technology Bombay (IIT Bombay)', 'location': 'Powai, Mumbai', 'affiliation': 'Autonomous', 'rating': 5.0, 'website': 'https://www.iitb.ac.in', 'category': 'Engineering', 'isGovernment': true},
-      {'name': 'Institute of Chemical Technology (ICT Mumbai)', 'location': 'Matunga, Mumbai', 'affiliation': 'Deemed University', 'rating': 4.8, 'website': 'https://www.ictmumbai.edu.in', 'category': 'Engineering', 'isGovernment': true},
-      {'name': 'St. Xavier\'s College', 'location': 'Fort, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.7, 'website': 'https://xaviers.edu', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'Narsee Monjee Institute of Management Studies (NMIMS)', 'location': 'Vile Parle, Mumbai', 'affiliation': 'Deemed University', 'rating': 4.6, 'website': 'https://www.nmims.edu', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Veermata Jijabai Technological Institute (VJTI)', 'location': 'Matunga, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.5, 'website': 'https://vjti.ac.in', 'category': 'Engineering', 'isGovernment': true},
-      {'name': 'Jamnalal Bajaj Institute of Management Studies (JBIMS)', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.7, 'website': 'https://jbims.edu', 'category': 'Management', 'isGovernment': true},
-      {'name': 'K. J. Somaiya Institute of Management', 'location': 'Vidyavihar, Mumbai', 'affiliation': 'Somaiya Vidyavihar University', 'rating': 4.4, 'website': 'https://simsr.somaiya.edu', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Sardar Patel Institute of Technology (SPIT)', 'location': 'Andheri, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.3, 'website': 'https://www.spit.ac.in', 'category': 'Engineering', 'isGovernment': false},
-      {'name': 'Dwarkadas J. Sanghvi College of Engineering (DJSCE)', 'location': 'Vile Parle, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.2, 'website': 'https://www.djsce.ac.in', 'category': 'Engineering', 'isGovernment': false},
-      {'name': 'SIES School of Business Studies', 'location': 'Nerul, Navi Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.1, 'website': 'https://www.siesbs.edu.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Narsee Monjee College of Commerce and Economics', 'location': 'Vile Parle, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.5, 'website': 'https://nmcollege.in', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'Mithibai College', 'location': 'Vile Parle, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.4, 'website': 'https://mithibai.ac.in', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'H.R. College of Commerce and Economics', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.3, 'website': 'https://www.hrcollege.edu', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'Jai Hind College', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.4, 'website': 'https://www.jaihindcollege.com', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Ramnarain Ruia College', 'location': 'Matunga, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.3, 'website': 'https://www.ramnarainruiacollege.ac.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Sophia College for Women', 'location': 'Pedder Road, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.5, 'website': 'https://sophiacollegemumbai.com', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'Government Law College (GLC)', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.6, 'website': 'http://www.glcmumbai.com', 'category': 'Law', 'isGovernment': true},
-      {'name': 'Seth G.S. Medical College (KEM)', 'location': 'Parel, Mumbai', 'affiliation': 'MUHS', 'rating': 4.8, 'website': 'https://www.kem.edu', 'category': 'Medical', 'isGovernment': true},
-      {'name': 'Sir J. J. School of Art', 'location': 'Fort, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.7, 'website': 'http://www.sirjjschoolofart.in', 'category': 'Arts', 'isGovernment': true},
-      {'name': 'Tata Institute of Social Sciences (TISS)', 'location': 'Deonar, Mumbai', 'affiliation': 'Deemed University', 'rating': 4.7, 'website': 'https://www.tiss.edu', 'category': 'Social Work', 'isGovernment': true},
-      {'name': 'R.A. Podar College of Commerce and Economics', 'location': 'Matunga, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.4, 'website': 'https://www.rapodar.ac.in', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'Kishinchand Chellaram College (KC College)', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.2, 'website': 'https://www.kccollege.edu.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Elphinstone College', 'location': 'Fort, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.1, 'website': 'http://www.elphinstone.ac.in', 'category': 'Arts', 'isGovernment': true},
-      {'name': 'D. G. Ruparel College', 'location': 'Matunga, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.ruparel.edu', 'category': 'Science', 'isGovernment': false},
-      {'name': 'N. L. Dalmia Institute of Management', 'location': 'Mira Road, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.1, 'website': 'https://www.nldalmia.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Chetana\'s R.K. Institute of Management', 'location': 'Bandra, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.crkimr.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'IES Management College and Research Centre', 'location': 'Bandra, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.ies.edu/management', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Kohinoor Business School', 'location': 'Kurla, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.9, 'website': 'https://www.kbs.ac.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Lala Lajpat Rai Institute of Management', 'location': 'Mahalaxmi, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.9, 'website': 'https://www.llim.edu', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Sasmira\'s Institute of Management Studies', 'location': 'Worli, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.8, 'website': 'https://www.simsr.edu.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Vidyalankar Institute of Technology (VIT)', 'location': 'Wadala, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://vit.edu.in', 'category': 'Engineering', 'isGovernment': false},
-      {'name': 'Bhavan\'s College', 'location': 'Andheri, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.9, 'website': 'http://bhavans.ac.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Sathaye College', 'location': 'Vile Parle, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.sathayecollege.edu.in', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'University of Mumbai', 'location': 'Kalina, Mumbai', 'affiliation': 'State University', 'rating': 4.2, 'website': 'https://mu.ac.in', 'category': 'Science', 'isGovernment': true},
-      {'name': 'KJ Somaiya College of Science & Commerce', 'location': 'Vidyavihar, Mumbai', 'affiliation': 'Somaiya Vidyavihar University', 'rating': 4.1, 'website': 'https://kjssc.somaiya.edu', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Ramniranjan Jhunjhunwala College', 'location': 'Ghatkopar, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.rjcollege.edu.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Nagindas Khandwala College', 'location': 'Malad, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.1, 'website': 'https://www.nkc.ac.in', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'Rizvi Institute of Management Studies', 'location': 'Bandra, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.8, 'website': 'https://www.rizvimanagement.edu.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'GNVS Institute of Management', 'location': 'Sion, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.7, 'website': 'https://gnvsiom.org', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Xavier Institute of Management & Research (XIMR)', 'location': 'Fort, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.9, 'website': 'http://www.ximr.ac.in', 'category': 'Management', 'isGovernment': false},
-      {'name': 'Pravin Gandhi College of Law', 'location': 'Vile Parle, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.pgcl.ac.in', 'category': 'Law', 'isGovernment': false},
-      {'name': 'SIMSREE', 'location': 'Churchgate, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.4, 'website': 'https://simsree.org', 'category': 'Management', 'isGovernment': true},
-      {'name': 'K.P.B. Hinduja College of Commerce', 'location': 'Charni Road, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://hindujacollege.com', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'Dr. D.Y. Patil University', 'location': 'Nerul, Navi Mumbai', 'affiliation': 'Deemed University', 'rating': 4.2, 'website': 'http://www.dypatil.edu', 'category': 'Medical', 'isGovernment': false},
-      {'name': 'B.K. Birla College of Arts, Science and Commerce', 'location': 'Kalyan, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://www.bkbirlacollegekalyan.com', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'Royal College of Science, Arts and Commerce', 'location': 'Mira Road, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.9, 'website': 'https://royalcollege.edu.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Siddharth College of Arts Science and Commerce', 'location': 'Fort, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 3.8, 'website': 'http://siddharthcollege.com', 'category': 'Arts', 'isGovernment': false},
-      {'name': 'R. D. National College', 'location': 'Bandra, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://rdnational.ac.in', 'category': 'Science', 'isGovernment': false},
-      {'name': 'Mulund College of Commerce', 'location': 'Mulund, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.1, 'website': 'https://mccmulund.ac.in', 'category': 'Commerce', 'isGovernment': false},
-      {'name': 'VES Institute of Management Studies (VESIM)', 'location': 'Chembur, Mumbai', 'affiliation': 'University of Mumbai', 'rating': 4.0, 'website': 'https://vesim.ves.ac.in', 'category': 'Management', 'isGovernment': false},
-    ];
-
-    final collection = _firestore.collection('colleges');
-    for (var college in colleges) {
-      final existing = await collection.where('name', isEqualTo: college['name']).get();
-      if (existing.docs.isEmpty) {
-        await collection.add(college);
-      } else {
-        // Update existing with category and isGovernment
-        await collection.doc(existing.docs.first.id).update({
-          'category': college['category'],
-          'isGovernment': college['isGovernment'],
-        });
-      }
+  static Future<SeedResult> _runStep(String name, Future<void> Function() step) async {
+    try {
+      print('DEBUG: Seeding $name...');
+      await step();
+      return SeedResult(success: true);
+    } catch (e) {
+      print('DEBUG: Seeding $name failed: $e');
+      final errStr = e.toString();
+      
+      SeedErrorCategory category = SeedErrorCategory.other;
+      if (errStr.contains('42P17')) category = SeedErrorCategory.permissionDenied;
+      if (errStr.contains('23503')) category = SeedErrorCategory.authProtected;
+      if (errStr.contains('42501')) category = SeedErrorCategory.permissionDenied;
+      
+      return SeedResult(
+        success: false, 
+        error: errStr.split(':').last.trim(), 
+        category: category
+      );
     }
   }
 
-  static Future<void> seedExams() async {
-    final List<Map<String, dynamic>> exams = [
-      {'name': 'MAH-MBA/MMS CET 2025 (Registration)', 'description': 'Common Entrance Test for MBA/MMS in Maharashtra.', 'date': Timestamp.fromDate(DateTime(2025, 1, 15)), 'category': 'Management', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MHT CET 2025 (Registration)', 'description': 'Registration for Engineering and Pharmacy CET.', 'date': Timestamp.fromDate(DateTime(2025, 1, 31)), 'category': 'Engineering', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MH CET Law 2025 (5-year LLB Registration)', 'description': 'Registration for 5-year Integrated LLB program.', 'date': Timestamp.fromDate(DateTime(2025, 1, 3)), 'category': 'Law', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH MCA CET 2025 (Registration)', 'description': 'Registration for Masters in Computer Applications.', 'date': Timestamp.fromDate(DateTime(2025, 1, 20)), 'category': 'Technical', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MHT CET 2025 (Late Registration)', 'description': 'Late registration period with extra fee.', 'date': Timestamp.fromDate(DateTime(2025, 2, 27)), 'category': 'Engineering', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH-M.Ed-CET 2025', 'description': 'CET for Master of Education.', 'date': Timestamp.fromDate(DateTime(2025, 3, 16)), 'category': 'Education', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH-LLB-3 Year-CET 2025', 'description': 'CET for 3-year LLB program.', 'date': Timestamp.fromDate(DateTime(2025, 3, 20)), 'category': 'Law', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH-MCA CET-2025 (Exam)', 'description': 'Entrance exam for MCA.', 'date': Timestamp.fromDate(DateTime(2025, 3, 23)), 'category': 'Technical', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH-B.Ed CET-2025', 'description': 'CET for Bachelor of Education.', 'date': Timestamp.fromDate(DateTime(2025, 3, 25)), 'category': 'Education', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MAH-MBA/MMS CET 2025 (Exam)', 'description': 'Main entrance exam for MBA/MMS.', 'date': Timestamp.fromDate(DateTime(2025, 4, 1)), 'category': 'Management', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MHT CET 2025 (Pharmacy - PCB Group)', 'description': 'CET for Pharmacy courses.', 'date': Timestamp.fromDate(DateTime(2025, 4, 9)), 'category': 'Medical', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MHT CET 2025 (Engineering - PCM Group)', 'description': 'CET for Engineering courses.', 'date': Timestamp.fromDate(DateTime(2025, 4, 19)), 'category': 'Engineering', 'websiteUrl': 'https://cetcell.mahacet.org'},
-      {'name': 'MH CET Law 2025 (3-year LLB)', 'description': 'Entrance exam for 3-year LLB.', 'date': Timestamp.fromDate(DateTime(2025, 5, 3)), 'category': 'Law', 'websiteUrl': 'https://cetcell.mahacet.org'},
+  static Future<void> provisionUser(String userId, String email, String role) async {
+    await _db.from('users').upsert({
+      'id': userId,
+      'email': email,
+      'name': 'Test $role Account',
+      'role': role,
+      'has_completed_onboarding': true,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, onConflict: 'id');
+  }
+
+  static Future<void> seedColleges() async {
+    final colleges = [
+      // MAHARASHTRA ENGINEERING (15)
+      {'name': 'IIT Bombay', 'location': 'Powai, Mumbai', 'affiliation': 'IIT Council', 'rating': 5.0, 'website': 'https://www.iitb.ac.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'VJTI Mumbai', 'location': 'Matunga, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.6, 'website': 'https://vjti.ac.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'ICT Mumbai', 'location': 'Matunga, Mumbai', 'affiliation': 'Deemed', 'rating': 4.8, 'website': 'https://www.ictmumbai.edu.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'SPIT Mumbai', 'location': 'Andheri, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.4, 'website': 'https://www.spit.ac.in', 'category': 'Engineering', 'is_government': false},
+      {'name': 'DJ Sanghvi Mumbai', 'location': 'Vile Parle, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.3, 'website': 'https://www.djsce.ac.in', 'category': 'Engineering', 'is_government': false},
+      {'name': 'COEP Technological University', 'location': 'Pune', 'affiliation': 'Statutory', 'rating': 4.7, 'website': 'https://www.coep.org.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'PICT Pune', 'location': 'Dhankawadi, Pune', 'affiliation': 'SPPU', 'rating': 4.5, 'website': 'https://pict.edu', 'category': 'Engineering', 'is_government': false},
+      {'name': 'VIT Pune', 'location': 'Bibwewadi, Pune', 'affiliation': 'SPPU', 'rating': 4.3, 'website': 'https://www.vit.edu', 'category': 'Engineering', 'is_government': false},
+      {'name': 'MIT WPU Pune', 'location': 'Kothrud, Pune', 'affiliation': 'Private', 'rating': 4.2, 'website': 'https://mitwpu.edu.in', 'category': 'Engineering', 'is_government': false},
+      {'name': 'VNIT Nagpur', 'location': 'Nagpur', 'affiliation': 'NIT Council', 'rating': 4.6, 'website': 'https://vnit.ac.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'Walchand College of Engineering', 'location': 'Sangli', 'affiliation': 'Shivaji University', 'rating': 4.4, 'website': 'http://www.walchandsangli.ac.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'SGGS Nanded', 'location': 'Nanded', 'affiliation': 'SRTMU', 'rating': 4.3, 'website': 'https://sggs.ac.in', 'category': 'Engineering', 'is_government': true},
+      {'name': 'Thadomal Shahani Mumbai', 'location': 'Bandra, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.2, 'website': 'https://tsec.edu', 'category': 'Engineering', 'is_government': false},
+      {'name': 'Fr. Agnel Vashi', 'location': 'Navi Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.2, 'website': 'https://www.fcrit.ac.in', 'category': 'Engineering', 'is_government': false},
+      {'name': 'GCOE Amravati', 'location': 'Amravati', 'affiliation': 'Amravati University', 'rating': 4.1, 'website': 'https://gcoea.ac.in', 'category': 'Engineering', 'is_government': true},
+
+      // MAHARASHTRA MEDICAL (12)
+      {'name': 'Seth GS Medical College (KEM)', 'location': 'Parel, Mumbai', 'affiliation': 'MUHS', 'rating': 4.9, 'website': 'https://www.kem.edu', 'category': 'Medical', 'is_government': true},
+      {'name': 'Grant Medical College (JJ)', 'location': 'Byculla, Mumbai', 'affiliation': 'MUHS', 'rating': 4.8, 'website': 'https://ggmcjjh.com', 'category': 'Medical', 'is_government': true},
+      {'name': 'LTMMC Sion', 'location': 'Sion, Mumbai', 'affiliation': 'MUHS', 'rating': 4.7, 'website': 'https://ltmgh.com', 'category': 'Medical', 'is_government': true},
+      {'name': 'TNMC Nair', 'location': 'Mumbai Central', 'affiliation': 'MUHS', 'rating': 4.7, 'website': 'https://tnmcnair.edu.in', 'category': 'Medical', 'is_government': true},
+      {'name': 'BJ Government Medical College', 'location': 'Pune', 'affiliation': 'MUHS', 'rating': 4.7, 'website': 'https://bjmc.edu.in', 'category': 'Medical', 'is_government': true},
+      {'name': 'AFMC Pune', 'location': 'Pune', 'affiliation': 'Statutory', 'rating': 5.0, 'website': 'https://afmc.nic.in', 'category': 'Medical', 'is_government': true},
+      {'name': 'GMC Nagpur', 'location': 'Nagpur', 'affiliation': 'MUHS', 'rating': 4.6, 'website': 'https://gmcnagpur.gov.in', 'category': 'Medical', 'is_government': true},
+      {'name': 'IGMCH Nagpur', 'location': 'Nagpur', 'affiliation': 'MUHS', 'rating': 4.5, 'website': 'https://igmcnagpur.com', 'category': 'Medical', 'is_government': true},
+      {'name': 'GMC Aurangabad', 'location': 'Aurangabad', 'affiliation': 'MUHS', 'rating': 4.4, 'website': 'https://gmcaurangabad.com', 'category': 'Medical', 'is_government': true},
+      {'name': 'MGIMS Wardha', 'location': 'Wardha', 'affiliation': 'MUHS', 'rating': 4.6, 'website': 'https://www.mgims.ac.in', 'category': 'Medical', 'is_government': false},
+      {'name': 'HBTMC Cooper', 'location': 'Juhu, Mumbai', 'affiliation': 'MUHS', 'rating': 4.4, 'website': 'https://hbtmc.edu.in', 'category': 'Medical', 'is_government': true},
+      {'name': 'GMC Miraj', 'location': 'Miraj', 'affiliation': 'MUHS', 'rating': 4.3, 'website': 'https://gmcmiraj.edu.in', 'category': 'Medical', 'is_government': true},
+
+      // MAHARASHTRA LAW (6)
+      {'name': 'GLC Mumbai', 'location': 'Churchgate, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.7, 'website': 'http://www.glcmumbai.com', 'category': 'Law', 'is_government': true},
+      {'name': 'MNLU Mumbai', 'location': 'Powai, Mumbai', 'affiliation': 'MNLU Council', 'rating': 4.6, 'website': 'https://mnlumumbai.edu.in', 'category': 'Law', 'is_government': true},
+      {'name': 'MNLU Nagpur', 'location': 'Nagpur', 'affiliation': 'MNLU Council', 'rating': 4.5, 'website': 'https://nlunagpur.ac.in', 'category': 'Law', 'is_government': true},
+      {'name': 'ILS Law College Pune', 'location': 'Pune', 'affiliation': 'SPPU', 'rating': 4.8, 'website': 'https://ilslaw.edu', 'category': 'Law', 'is_government': false},
+      {'name': 'Symbiosis Law School Pune', 'location': 'Pune', 'affiliation': 'Symbiosis', 'rating': 4.7, 'website': 'https://www.slspune.edu.in', 'category': 'Law', 'is_government': false},
+      {'name': 'New Law College Pune', 'location': 'Pune', 'affiliation': 'BVDU', 'rating': 4.3, 'website': 'https://nlcpune.bharatividyapeeth.edu', 'category': 'Law', 'is_government': false},
+
+      // MAHARASHTRA MANAGEMENT (8)
+      {'name': 'JBIMS Mumbai', 'location': 'Churchgate, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.9, 'website': 'https://jbims.edu', 'category': 'Management', 'is_government': true},
+      {'name': 'SPJIMR Mumbai', 'location': 'Andheri, Mumbai', 'affiliation': 'Private', 'rating': 4.8, 'website': 'https://www.spjimr.org', 'category': 'Management', 'is_government': false},
+      {'name': 'NMIMS Mumbai', 'location': 'Vile Parle, Mumbai', 'affiliation': 'Deemed', 'rating': 4.7, 'website': 'https://www.nmims.edu', 'category': 'Management', 'is_government': false},
+      {'name': 'SIBM Pune', 'location': 'Lavale, Pune', 'affiliation': 'Symbiosis', 'rating': 4.8, 'website': 'https://www.sibmpune.edu.in', 'category': 'Management', 'is_government': false},
+      {'name': 'SCMHRD Pune', 'location': 'Hinjewadi, Pune', 'affiliation': 'Symbiosis', 'rating': 4.6, 'website': 'https://www.scmhrd.edu', 'category': 'Management', 'is_government': false},
+      {'name': 'PUMBA Pune', 'location': 'Pune', 'affiliation': 'SPPU', 'rating': 4.4, 'website': 'https://pumba.in', 'category': 'Management', 'is_government': true},
+      {'name': 'TISS Mumbai', 'location': 'Deonar, Mumbai', 'affiliation': 'Deemed', 'rating': 4.9, 'website': 'https://tiss.edu', 'category': 'Management', 'is_government': true},
+      {'name': 'IIM Mumbai (NITIE)', 'location': 'Powai, Mumbai', 'affiliation': 'IIM Council', 'rating': 4.8, 'website': 'https://iimmumbai.ac.in', 'category': 'Management', 'is_government': true},
+
+      // MAHARASHTRA ARTS/SCI/COMM (9)
+      {'name': 'St. Xavier\'s Mumbai', 'location': 'Fort, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.8, 'website': 'https://xaviers.edu', 'category': 'Arts', 'is_government': false},
+      {'name': 'Fergusson College Pune', 'location': 'Pune', 'affiliation': 'SPPU', 'rating': 4.7, 'website': 'https://www.fergusson.edu', 'category': 'Science', 'is_government': false},
+      {'name': 'HR College Mumbai', 'location': 'Churchgate, Mumbai', 'affiliation': 'HSNCU', 'rating': 4.7, 'website': 'https://hrcollege.edu', 'category': 'Commerce', 'is_government': false},
+      {'name': 'RA Podar College Mumbai', 'location': 'Matunga, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.6, 'website': 'https://www.rapodar.ac.in', 'category': 'Commerce', 'is_government': true},
+      {'name': 'Jai Hind College Mumbai', 'location': 'Churchgate, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.6, 'website': 'https://www.jaihindcollege.com', 'category': 'Arts', 'is_government': false},
+      {'name': 'Mithibai College Mumbai', 'location': 'Vile Parle, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.5, 'website': 'https://mithibai.ac.in', 'category': 'Science', 'is_government': false},
+      {'name': 'Wilson College Mumbai', 'location': 'Girgaon, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.4, 'website': 'https://wilsoncollege.edu', 'category': 'Science', 'is_government': false},
+      {'name': 'Sophia College for Women', 'location': 'Breach Candy, Mumbai', 'affiliation': 'Mumbai University', 'rating': 4.6, 'website': 'https://sophiacollegemumbai.com', 'category': 'Arts', 'is_government': false},
+      {'name': 'Elphinstone College Mumbai', 'location': 'Fort, Mumbai', 'affiliation': 'Dr. Ambedkar University', 'rating': 4.3, 'website': 'https://elphinstonecollege.ac.in', 'category': 'Arts', 'is_government': true},
     ];
 
-    final collection = _firestore.collection('exams');
+    for (var college in colleges) {
+      await _db.from('colleges').upsert(college, onConflict: 'name');
+    }
+    print('DEBUG: Seeding complete for Maharashtra colleges.');
+  }
+
+  static Future<void> seedExams() async {
+    final exams = [
+      {'name': 'MHT CET 2025', 'description': 'Main entrance for Maharashtra Engineering & Pharmacy.', 'exam_date': '2025-04-16T00:00:00.000Z', 'category': 'Engineering', 'website_url': 'https://cetcell.mahacet.org'},
+      {'name': 'MAH-MBA/MMS CET 2025', 'description': 'Entrance for MBA colleges in Maharashtra.', 'exam_date': '2025-03-09T00:00:00.000Z', 'category': 'Management', 'website_url': 'https://cetcell.mahacet.org'},
+      {'name': 'MH CET Law (5-year) 2025', 'description': 'Entrance for Integrated Law.', 'exam_date': '2025-05-03T00:00:00.000Z', 'category': 'Law', 'website_url': 'https://cetcell.mahacet.org'},
+      {'name': 'NEET UG 2025', 'description': 'Med entrance for Maharashtra State Quota.', 'exam_date': '2025-05-04T00:00:00.000Z', 'category': 'Medical', 'website_url': 'https://neet.nta.nic.in'},
+      {'name': 'JEE Advanced 2025', 'description': 'For IIT Bombay admissions.', 'exam_date': '2025-06-01T00:00:00.000Z', 'category': 'Engineering', 'website_url': 'https://jeeadv.ac.in'},
+    ];
     for (var exam in exams) {
-      final existing = await collection.where('name', isEqualTo: exam['name']).get();
-      if (existing.docs.isEmpty) {
-        await collection.add(exam);
-      } else {
-        await collection.doc(existing.docs.first.id).update({'category': exam['category']});
-      }
+      await _db.from('exams').upsert(exam, onConflict: 'name');
     }
   }
 
   static Future<void> seedCourses() async {
-    final List<Map<String, dynamic>> courses = [
-      {
-        'name': 'B.Tech / B.E. (Engineering)',
-        'description': 'Undergraduate degree in various engineering branches like CS, Mechanical, Civil, etc.',
-        'duration': '4 Years',
-        'eligibility': '12th Science (PCM) + MHT CET / JEE Main',
-        'averageSalary': '₹4 - 12 LPA',
-        'category': 'Engineering',
-      },
-      {
-        'name': 'MBBS (Bachelor of Medicine, Bachelor of Surgery)',
-        'description': 'Professional degree for medical practitioners.',
-        'duration': '5.5 Years (including internship)',
-        'eligibility': '12th Science (PCB) + NEET UG',
-        'averageSalary': '₹6 - 15 LPA',
-        'category': 'Medical',
-      },
-      {
-        'name': 'B.Com (Bachelor of Commerce)',
-        'description': 'Fundamental degree for careers in accounting, finance, and banking.',
-        'duration': '3 Years',
-        'eligibility': '12th Commerce / Any Stream',
-        'averageSalary': '₹2 - 5 LPA',
-        'category': 'Commerce',
-      },
-      {
-        'name': 'BMS / BBA (Management)',
-        'description': 'Foundational courses for business administration and management roles.',
-        'duration': '3 Years',
-        'eligibility': '12th Any Stream',
-        'averageSalary': '₹3 - 7 LPA',
-        'category': 'Management',
-      },
-      {
-        'name': 'LLB (Bachelor of Laws)',
-        'description': 'Undergraduate degree for legal studies and law practice.',
-        'duration': '5 Years (Integrated) / 3 Years (After Graduation)',
-        'eligibility': '12th Any Stream + MH CET Law',
-        'averageSalary': '₹3 - 10 LPA',
-        'category': 'Law',
-      },
-      {
-        'name': 'B.Arch (Bachelor of Architecture)',
-        'description': 'Professional degree for aspiring architects.',
-        'duration': '5 Years',
-        'eligibility': '12th Science (PCM) + NATA / JEE Paper 2',
-        'averageSalary': '₹3 - 8 LPA',
-        'category': 'Engineering',
-      },
-      {
-        'name': 'BCA / B.Sc IT (Information Technology)',
-        'description': 'Degrees focused on computer applications and technical software skills.',
-        'duration': '3 Years',
-        'eligibility': '12th Any Stream (Maths preferred)',
-        'averageSalary': '₹3 - 6 LPA',
-        'category': 'Technical', // Changed from Engineering to Technical for better fit
-      },
-      {
-        'name': 'B.Pharm (Bachelor of Pharmacy)',
-        'description': 'Degree in pharmaceutical sciences and medical drug studies.',
-        'duration': '4 Years',
-        'eligibility': '12th Science (PCB/PCM) + MHT CET',
-        'averageSalary': '₹2.5 - 5 LPA',
-        'category': 'Medical',
-      },
-      {
-        'name': 'B.Des (Bachelor of Design)',
-        'description': 'Undergraduate degree for various design specializations like Fashion, Interior, Graphic.',
-        'duration': '4 Years',
-        'eligibility': '12th Any Stream + UCEED / NID DAT',
-        'averageSalary': '₹4 - 9 LPA',
-        'category': 'Arts',
-      },
-      {
-        'name': 'B.A. in Psychology / Economics / Arts',
-        'description': 'Liberal arts degrees offering deep insights into human behavior and societal structures.',
-        'duration': '3 Years',
-        'eligibility': '12th Any Stream',
-        'averageSalary': '₹2 - 5 LPA',
-        'category': 'Arts',
-      },
+    final courses = [
+      {'name': 'B.E. Computer Engineering', 'description': 'Traditional engineering track.', 'duration': '4 Years', 'eligibility': 'MHT CET / JEE', 'average_salary': '₹8 - 25 LPA', 'average_salary_value': 12, 'stream': 'Science', 'career_track': 'Engineering'},
+      {'name': 'MBBS', 'description': 'Medical degree.', 'duration': '5.5 Years', 'eligibility': 'NEET UG', 'average_salary': '₹10 - 20 LPA', 'average_salary_value': 15, 'stream': 'Science', 'career_track': 'Medical'},
+      {'name': 'MMS (MBA)', 'description': 'Maharashtra state management degree.', 'duration': '2 Years', 'eligibility': 'MAH-CET / CAT', 'average_salary': '₹10 - 45 LPA', 'average_salary_value': 18, 'stream': 'Commerce', 'career_track': 'Management'},
+      {'name': 'B.A. LL.B', 'description': 'Law degree.', 'duration': '5 Years', 'eligibility': 'MH-CET Law', 'average_salary': '₹5 - 15 LPA', 'average_salary_value': 8, 'stream': 'Arts', 'career_track': 'Law'},
     ];
-
-    final collection = _firestore.collection('courses');
     for (var course in courses) {
-      final existing = await collection.where('name', isEqualTo: course['name']).get();
-      if (existing.docs.isEmpty) {
-        await collection.add(course);
-      } else {
-        await collection.doc(existing.docs.first.id).update({'category': course['category']});
-      }
+      await _db.from('courses').upsert(course, onConflict: 'name');
     }
   }
 
   static Future<void> seedScholarships() async {
-    final List<Map<String, dynamic>> scholarships = [
-      {
-        'title': 'Rajarshi Chhatrapati Shahu Maharaj Fee Reimbursement',
-        'provider': 'MahaDBT (Maharashtra Govt)',
-        'amount': '50% - 100% Tuition Fee',
-        'eligibility': 'EBC Students, Income 8LPA or less',
-        'deadline': 'March 31, 2025',
-        'applyUrl': 'https://mahadbt.maharashtra.gov.in',
-        'category': 'EBC',
-      },
-      {
-        'title': 'Post-Matric Scholarship for SC Students',
-        'provider': 'Department of Social Justice',
-        'amount': 'Full Tuition Fee + Maintenance Allowance',
-        'eligibility': 'Scheduled Caste Students',
-        'deadline': 'March 31, 2025',
-        'applyUrl': 'https://mahadbt.maharashtra.gov.in',
-        'category': 'SC/ST',
-      },
-      {
-        'title': 'Dr. Panjabrao Deshmukh Hostel Maintenance Allowance',
-        'provider': 'DTE Maharashtra',
-        'amount': '₹30,000 per year',
-        'eligibility': 'Children of Registered Laborers / Alpon Bhu-Dharak',
-        'deadline': 'March 31, 2025',
-        'applyUrl': 'https://mahadbt.maharashtra.gov.in',
-        'category': 'Merit-based',
-      },
-      {
-        'title': 'Narotam Sekhsaria Scholarship',
-        'provider': 'Narotam Sekhsaria Foundation',
-        'amount': 'Up to ₹20 Lakhs (Interest-free loan)',
-        'eligibility': 'Post-graduate students with consistent academic excellence',
-        'deadline': 'March 15, 2025',
-        'applyUrl': 'https://pg.nsfoundation.co.in',
-        'category': 'Merit-based',
-      },
-      {
-        'title': 'State Government Open Merit Scholarship',
-        'provider': 'Directorate of Higher Education',
-        'amount': '₹1,000 per year',
-        'eligibility': 'General category, 60% or more in 12th',
-        'deadline': 'March 31, 2025',
-        'applyUrl': 'https://mahadbt.maharashtra.gov.in',
-        'category': 'Merit-based',
-      },
+    final scholarships = [
+      {'title': 'MahaDBT EBC Scholarship', 'provider': 'Maharashtra Gov', 'amount': '50% Fee Waiver', 'eligibility': 'Income < 8L', 'deadline': 'March 31, 2025', 'apply_url': 'https://mahadbt.maharashtra.gov.in', 'category': 'State'},
+      {'title': 'Panjabrao Deshmukh Hostel Allowance', 'provider': 'DTE Maharashtra', 'amount': '₹30,000/yr', 'eligibility': 'Hostelites from rural areas', 'deadline': 'March 31, 2025', 'apply_url': 'https://mahadbt.maharashtra.gov.in', 'category': 'Welfare'},
     ];
-
-    final collection = _firestore.collection('scholarships');
-    for (var scholarship in scholarships) {
-      final existing = await collection.where('title', isEqualTo: scholarship['title']).get();
-      if (existing.docs.isEmpty) {
-        await collection.add(scholarship);
-      }
+    for (var s in scholarships) {
+      await _db.from('scholarships').upsert(s, onConflict: 'title');
     }
   }
+
+  static Future<void> seedStudents() async {
+    final students = [
+      {'id': 'std_001', 'name': 'Parth Padwal', 'email': 'parth@student.com', 'role': 'student', 'has_completed_onboarding': true},
+      {'id': 'std_002', 'name': 'Rushil Yadav', 'email': 'rushil@student.com', 'role': 'student', 'has_completed_onboarding': true},
+      {'id': 'std_003', 'name': 'Aditya Sharma', 'email': 'aditya@student.com', 'role': 'student', 'has_completed_onboarding': true},
+      {'id': 'std_004', 'name': 'Sneha Patil', 'email': 'sneha@student.com', 'role': 'student', 'has_completed_onboarding': true},
+      {'id': 'std_005', 'name': 'Rahul Deshmukh', 'email': 'rahul@student.com', 'role': 'student', 'has_completed_onboarding': true},
+    ];
+    for (var s in students) {
+      await _db.from('users').upsert(s, onConflict: 'id');
+    }
+    print('DEBUG: Seeded ${students.length} students.');
+  }
+
+  static Future<void> seedCounselors() async {
+    final counselors = [
+      {'id': 'cns_001', 'name': 'Lead Counselor', 'email': 'counselor@careerguide.com', 'role': 'counselor', 'specialization': 'Career Discovery', 'rating': 5.0, 'review_count': 120, 'experience': 10, 'has_completed_onboarding': true},
+      {'id': 'master_admin_id', 'name': 'Master Admin', 'email': 'admin@careerguide.com', 'role': 'admin', 'has_completed_onboarding': true},
+    ];
+    for (var c in counselors) {
+      await _db.from('users').upsert(c, onConflict: 'id');
+    }
+    print('DEBUG: Seeded ${counselors.length} secondary accounts.');
+  }
+
+  static Future<void> seedReviews() async {}
+  static Future<void> seedChatSessions() async {}
+  static Future<void> seedSecurityLogs() async {}
 }

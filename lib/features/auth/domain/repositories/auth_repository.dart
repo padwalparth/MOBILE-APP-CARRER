@@ -15,6 +15,12 @@ abstract class AuthRepository {
     required String role,
   });
 
+  Future<Either<Failure, UserEntity>> signInWithGoogle();
+  Future<Either<Failure, UserEntity>> signInWithApple();
+
+  Future<Either<Failure, void>> sendPasswordResetEmail(String email);
+  Future<Either<Failure, void>> sendEmailVerification();
+
   Future<Either<Failure, void>> signOut();
   Future<Either<Failure, void>> updateInterestField(String interest);
   Future<Either<Failure, void>> updateProfile({
@@ -22,6 +28,20 @@ abstract class AuthRepository {
     required String grade,
     required String schoolName,
     required String interestField,
+    String? mbtiProfile,
+    String? parentEmail,
+    String? city,
+  });
+
+  Future<Either<Failure, UserEntity>> completeOnboarding({
+    required String grade,
+    required String schoolName,
+    required String marks,
+    required String interestField,
+    required String curiosityField,
+    String? mbtiProfile,
+    String? parentEmail,
+    String? city,
   });
   
   Stream<UserEntity?> get authStateChanges;

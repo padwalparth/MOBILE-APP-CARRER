@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/college_entity.dart';
 
 class CollegeModel extends CollegeEntity {
@@ -10,31 +9,38 @@ class CollegeModel extends CollegeEntity {
     required super.rating,
     required super.website,
     super.isGovernment = false,
+    super.categories = const [],
+    super.streams = const [],
   });
 
-  factory CollegeModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  // ── From Supabase row ────────────────────────────────────────────────────
+  factory CollegeModel.fromSupabase(Map<String, dynamic> row) {
     return CollegeModel(
-      id: doc.id,
-      name: data['name'] ?? '',
-      location: data['location'] ?? '',
-      affiliation: data['affiliation'] ?? '',
-      rating: (data['rating'] ?? 0.0).toDouble(),
-      website: data['website'] ?? '',
-      isGovernment: data['isGovernment'] ?? false,
+      id: row['id']?.toString() ?? '',
+      name: row['name'] ?? '',
+      location: row['location'] ?? '',
+      affiliation: row['affiliation'] ?? '',
+      rating: (row['rating'] as num?)?.toDouble() ?? 0.0,
+      website: row['website'] ?? '',
+      isGovernment: row['is_government'] ?? false,
+      categories: row['category'] != null ? [row['category'].toString()] : [],
+      streams: List<String>.from(row['streams'] ?? []),
     );
   }
 
-  Map<String, dynamic> toDocument() {
+  Map<String, dynamic> toSupabase() {
     return {
       'name': name,
       'location': location,
       'affiliation': affiliation,
       'rating': rating,
       'website': website,
-      'isGovernment': isGovernment,
+      'is_government': isGovernment,
+      'category': categories.isNotEmpty ? categories.first : null,
+      'streams': streams,
     };
   }
+
   factory CollegeModel.fromEntity(CollegeEntity entity) {
     return CollegeModel(
       id: entity.id,
@@ -44,6 +50,8 @@ class CollegeModel extends CollegeEntity {
       rating: entity.rating,
       website: entity.website,
       isGovernment: entity.isGovernment,
+      categories: entity.categories,
+      streams: entity.streams,
     );
   }
 }

@@ -1,117 +1,123 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../core/theme/colors.dart';
+import 'package:ai_career_guide/features/auth/presentation/providers/auth_provider.dart';
+import 'package:ai_career_guide/core/services/supabase_service.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authStateChangesProvider);
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final supabaseUser = SupabaseService.client.auth.currentUser;
+    
+    // FAST PATH: If both are synchronously null, we are definitely NOT logged in.
+    // Show the button immediately.
+    final isProbablyNotLoggedIn = firebaseUser == null && supabaseUser == null;
+    
+    // We only show the loader if we are in a loading state AND we aren't obviously logged out.
+    final isAuthenticating = authState.isLoading && !isProbablyNotLoggedIn;
+
     return Scaffold(
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.topLeft,
-            radius: 1.5,
-            colors: [
-              Colors.white,
-              AppColors.backgroundLight,
-            ],
-          ),
+          color: AppColors.background,
         ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Logo Placeholder (Glass Container)
-              Container(
-                width: 120,
-                height: 120,
+        child: Stack(
+          children: [
+            // Subtle Background Gradient Blobs
+            Positioned(
+              top: -100,
+              right: -100,
+              child: Container(
+                width: 300,
+                height: 300,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.grey.shade200),
+                  shape: BoxShape.circle,
+                  color: AppColors.primary.withOpacity(0.1),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -50,
+              left: -50,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.accent.withOpacity(0.1),
+                ),
+              ),
+            ),
+            
+            // Main Content
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Modern Logo
+                  Container(
+                    width: 140,
+                    height: 140,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(40),
                       boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.3),
-                      blurRadius: 20,
-                      spreadRadius: 5,
+                        BoxShadow(
+                          color: AppColors.primary.withOpacity(0.3),
+                          blurRadius: 30,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  size: 60,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 30),
-              // App Name
-              RichText(
-                text: const TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Academi',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 70,
+                      color: Colors.white,
                     ),
-                    TextSpan(
-                      text: 'AI',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 32,
-                        fontWeight: FontWeight.w300,
-                        color: AppColors.secondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Tagline
-              Text(
-                'YOUR SMART CAREER GUIDE',
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 12,
-                  letterSpacing: 2.0,
-                  color: AppColors.textSecondaryLight,
-                ),
-              ),
-              const SizedBox(height: 50),
-              // Loader
-              // Get Started Button
-              ElevatedButton(
-                onPressed: () {
-                  // Navigate to Login Screen
-                  GoRouter.of(context).go('/login');
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
                   ),
-                  elevation: 8,
-                  shadowColor: AppColors.primary.withValues(alpha: 0.5),
-                ),
-                child: const Text(
-                  'GET STARTED',
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    letterSpacing: 1.0,
+                  const SizedBox(height: 40),
+                  
+                  // App Name with modern typography
+                  const Text(
+                    'PathwayIQ',
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -1,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  
+                  // Sophisticated Tagline
+                  const Text(
+                    'YOUR AI-POWERED CAREER GUIDE',
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 2.0,
+                      color: Colors.white38,
+                    ),
+                  ),
+                  const SizedBox(height: 80),
+                  
+                  // Loader while authenticating
+                  if (isAuthenticating)
+                    const CircularProgressIndicator(color: AppColors.primary),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

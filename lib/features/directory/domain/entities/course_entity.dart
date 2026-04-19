@@ -1,12 +1,19 @@
 import 'package:equatable/equatable.dart';
+import 'alumni_story.dart';
 
 class CourseEntity extends Equatable {
   final String id;
   final String name;
   final String description;
   final String duration;
-  final String eligibility; // e.g., "12th Science > 50%"
-  final String averageSalary; // e.g., "3-5 LPA"
+  final String eligibility;
+  final String averageSalary;
+  final int averageSalaryValue; // For filtering
+  final String stream; // Science, Commerce, Arts
+  final String careerTrack; // Engineering, Medical, Design, etc.
+  final List<String> requiredDocuments; // E.g., ['12th Marksheet', 'CET Scorecard']
+  final String? videoUrl; // Day in the life
+  final List<AlumniStory> alumniStories;
 
   const CourseEntity({
     required this.id,
@@ -15,8 +22,27 @@ class CourseEntity extends Equatable {
     required this.duration,
     required this.eligibility,
     required this.averageSalary,
+    required this.averageSalaryValue,
+    required this.stream,
+    required this.careerTrack,
+    this.requiredDocuments = const [],
+    this.videoUrl,
+    this.alumniStories = const [],
   });
 
   @override
-  List<Object?> get props => [id, name, description, duration, eligibility, averageSalary];
+  List<Object?> get props => [
+        id,
+        name,
+        description,
+        duration,
+        eligibility,
+        averageSalary,
+        averageSalaryValue,
+        stream,
+        careerTrack,
+        requiredDocuments,
+        videoUrl,
+        alumniStories,
+      ];
 }

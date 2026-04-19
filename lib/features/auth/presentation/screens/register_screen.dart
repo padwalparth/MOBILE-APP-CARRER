@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/colors.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/auth_field.dart';
+import '../widgets/social_auth_button.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -38,35 +39,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  Widget _buildRoleOption({required String title, required IconData icon, required String role}) {
-    final isSelected = _selectedRole == role;
-    final color = isSelected ? AppColors.primary : Colors.grey.shade400;
-    
+  Widget _buildRoleToggle(String title, bool isSelected, VoidCallback onTap) {
     return GestureDetector(
-      onTap: () => setState(() => _selectedRole = role),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.transparent,
+          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.grey.shade200,
-            width: isSelected ? 2 : 1,
+            color: isSelected ? AppColors.primary.withOpacity(0.5) : AppColors.glassBorder,
           ),
         ),
-        child: Column(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                color: color,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                fontSize: 12,
-              ),
-            ),
-          ],
+        child: Text(
+          title,
+          style: TextStyle(
+            color: isSelected ? AppColors.primary : AppColors.textSecondary,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 14,
+          ),
         ),
       ),
     );
@@ -77,161 +69,249 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     ref.listen(authControllerProvider, (previous, next) {
       if (next.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(next.error ?? 'Unknown error'), backgroundColor: AppColors.error),
-        );
-      } else if (!next.isLoading && next.user != null) {
-        // Registration successful
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Account created! Please login.'),
-            backgroundColor: AppColors.neonGreen,
+          SnackBar(
+            content: Text(next.error ?? 'Unknown error'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
-        context.go('/login');
+      } else if (!next.isLoading && next.user != null) {
+        final role = next.user!.role;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Welcome! Redirecting to your dashboard...'),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+        
+        if (role == 'admin') {
+          context.go('/admin');
+        } else if (role == 'counselor') {
+          context.go('/counselor');
+        } else {
+          context.go('/basic-info');
+        }
       }
     });
 
     final isLoading = ref.watch(authControllerProvider).isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.secondary),
-          onPressed: () => context.go('/index-one'),
-        ),
-      ),
-      extendBodyBehindAppBar: true,
-      body: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Title
-                  Text(
-                    'Create Account',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).textTheme.headlineMedium?.color,
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // Background Blobs
+          Positioned(
+            top: -100,
+            right: -100,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.accent.withOpacity(0.05),
+              ),
+            ),
+          ),
+          
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Back Button
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                      onPressed: () => context.go('/login'),
                     ),
-                  ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Start your career journey with AI',
-                  style: TextStyle(color: AppColors.textSecondaryLight),
-                ),
-                const SizedBox(height: 32),
-
-                // Card
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardTheme.color,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [
-                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+                    const SizedBox(height: 20),
+                    
+                    // Welcome Text
+                    Text(
+                      'Join PathwayIQ',
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -1,
                       ),
-                    ],
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AuthField(
-                          controller: _nameController,
-                          label: 'Full Name',
-                          icon: Icons.person_outline,
-                          validator: (v) => v!.isEmpty ? 'Required' : null,
-                        ),
-                        const SizedBox(height: 16),
-                        AuthField(
-                          controller: _emailController,
-                          label: 'Email',
-                          icon: Icons.email_outlined,
-                          validator: (v) => v!.contains('@') ? null : 'Invalid email',
-                        ),
-                        const SizedBox(height: 16),
-                        AuthField(
-                          controller: _passwordController,
-                          label: 'Password',
-                          icon: Icons.lock_outline,
-                          isPassword: true,
-                          validator: (v) => v!.length < 6 ? 'Min 6 chars' : null,
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'Join as',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Start your smart career journey today',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+
+                    // Auth Form Card
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(32),
+                        border: Border.all(color: AppColors.glassBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.2),
+                            blurRadius: 40,
+                            offset: const Offset(0, 20),
+                          ),
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: _buildRoleOption(
-                                title: 'Student',
-                                icon: Icons.school_outlined,
-                                role: 'student',
+                            AuthField(
+                              controller: _nameController,
+                              label: 'Full Name',
+                              icon: Icons.person_rounded,
+                              validator: (v) => v!.isEmpty ? 'Name is required' : null,
+                            ),
+                            const SizedBox(height: 20),
+                            
+                            AuthField(
+                              controller: _emailController,
+                              label: 'Email Address',
+                              icon: Icons.email_rounded,
+                              validator: (v) => v!.contains('@') ? null : 'Invalid email',
+                            ),
+                            const SizedBox(height: 20),
+                            
+                            AuthField(
+                              controller: _passwordController,
+                              label: 'Password',
+                              icon: Icons.lock_rounded,
+                              isPassword: true,
+                              validator: (v) => v!.length < 6 ? 'Min 6 characters' : null,
+                            ),
+                            const SizedBox(height: 32),
+                            
+                            Text(
+                              'Join as',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildRoleOption(
-                                title: 'Admin',
-                                icon: Icons.admin_panel_settings_outlined,
-                                role: 'admin',
+                            const SizedBox(height: 12),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _buildRoleToggle('Student', _selectedRole == 'student', () => setState(() => _selectedRole = 'student')),
+                                  const SizedBox(width: 12),
+                                  _buildRoleToggle('Counselor', _selectedRole == 'counselor', () => setState(() => _selectedRole = 'counselor')),
+                                  const SizedBox(width: 12),
+                                  _buildRoleToggle('Admin', _selectedRole == 'admin', () => setState(() => _selectedRole = 'admin')),
+                                ],
                               ),
+                            ),
+                            const SizedBox(height: 40),
+                            
+                            ElevatedButton(
+                              onPressed: isLoading ? null : _register,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 18),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text(
+                                      'CREATE ACCOUNT',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(child: Divider(color: AppColors.glassBorder)),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: Text('OR', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                                ),
+                                Expanded(child: Divider(color: AppColors.glassBorder)),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: SocialAuthButton(
+                                    label: 'Google',
+                                    icon: Icons.g_mobiledata_rounded,
+                                    onPressed: () => ref.read(authControllerProvider.notifier).signInWithGoogle(),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: SocialAuthButton(
+                                    label: 'Apple',
+                                    icon: Icons.apple_rounded,
+                                    onPressed: () => ref.read(authControllerProvider.notifier).signInWithApple(),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 32),
-                        ElevatedButton(
-                          onPressed: isLoading ? null : _register,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.secondary, // Purple for Register
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                      ),
+                    ),
+                    
+                    const SizedBox(height: 32),
+                    
+                    // Login Link
+                    Center(
+                      child: TextButton(
+                        onPressed: () => context.go('/login'),
+                        child: RichText(
+                          text: TextSpan(
+                            text: "Already a member? ",
+                            style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                            children: [
+                              TextSpan(
+                                text: 'Sign In',
+                                style: TextStyle(
+                                  color: AppColors.accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
-                          child: isLoading
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : const Text('SIGN UP', style: TextStyle(fontSize: 16)),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => context.go('/login'),
-                  child: RichText(
-                    text: const TextSpan(
-                      text: "Already have an account? ",
-                      style: TextStyle(color: AppColors.textSecondaryLight),
-                      children: [
-                        TextSpan(
-                          text: 'Login',
-                          style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

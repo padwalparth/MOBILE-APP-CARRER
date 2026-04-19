@@ -26,25 +26,31 @@ class AuthField extends StatelessWidget {
       obscureText: isPassword,
       validator: validator,
       keyboardType: keyboardType,
-      style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
+      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: AppColors.textSecondaryLight),
-        fillColor: Theme.of(context).inputDecorationTheme.fillColor ?? Colors.grey.shade50,
+        labelStyle: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+        prefixIcon: Icon(icon, color: AppColors.primary, size: 20),
+        fillColor: AppColors.surface,
         filled: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: AppColors.glassBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: AppColors.glassBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
-        labelStyle: const TextStyle(color: AppColors.textSecondaryLight),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.error, width: 1),
+        ),
+        floatingLabelStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900, fontSize: 11),
       ),
     );
   }

@@ -1,15 +1,22 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../domain/entities/quiz_question.dart';
-import '../../domain/entities/quiz_result.dart';
-import '../../domain/repositories/recommendation_repository.dart';
-import '../../data/repositories/recommendation_repository_impl.dart';
-import '../../data/sources/quiz_data_source.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
+import 'package:ai_career_guide/features/recommendation/domain/entities/quiz_question.dart';
+import 'package:ai_career_guide/features/recommendation/domain/entities/quiz_result.dart';
+import 'package:ai_career_guide/features/recommendation/domain/repositories/recommendation_repository.dart';
+import 'package:ai_career_guide/features/recommendation/data/repositories/recommendation_repository_impl.dart';
+import 'package:ai_career_guide/features/recommendation/data/repositories/feedback_repository.dart';
+import 'package:ai_career_guide/features/recommendation/data/sources/quiz_data_source.dart';
+import 'package:ai_career_guide/features/auth/presentation/providers/auth_provider.dart';
+import 'package:ai_career_guide/features/recommendation/domain/entities/recommendation_signal.dart';
+import 'package:ai_career_guide/core/services/notification_service.dart';
 
 // Dependency Injection
 final recommendationRepositoryProvider = Provider<RecommendationRepository>((ref) {
   return RecommendationRepositoryImpl(FirebaseFirestore.instance, QuizDataSource());
+});
+
+final feedbackRepositoryProvider = Provider<FeedbackRepository>((ref) {
+  return FeedbackRepositoryImpl(FirebaseFirestore.instance);
 });
 
 // State
@@ -55,7 +62,29 @@ class QuizNotifier extends StateNotifier<QuizState> {
 
   Future<void> loadQuestions() async {
     state = state.copyWith(isLoading: true);
-    final questions = await _repository.getQuizQuestions();
+    
+    String? stream;
+    String? interest;
+
+    // Fetch user context if authenticated
+    if (_userId != 'guest') {
+      try {
+        final doc = await FirebaseFirestore.instance.collection('users').doc(_userId).get();
+        if (doc.exists) {
+          final data = doc.data();
+          stream = data?['stream'];
+          interest = data?['curiosityField'];
+        }
+      } catch (e) {
+        print('Error fetching user context for quiz: $e');
+      }
+    }
+
+    final questions = await _repository.getQuizQuestions(
+      stream: stream,
+      interest: interest,
+    );
+    
     state = state.copyWith(isLoading: false, questions: questions);
   }
 
@@ -98,13 +127,50 @@ class QuizNotifier extends StateNotifier<QuizState> {
 
     // PERSISTENCE CONNECTION: Update user's interest field if a top recommendation exists
     if (recommendations.isNotEmpty && _userId != 'guest') {
-      final topInterest = recommendations.first;
+      final topInterest = recommendations.first.name;
       await _ref.read(authControllerProvider.notifier).updateInterest(topInterest);
     }
 
     state = state.copyWith(isLoading: false, result: finalResult);
+    
+    NotificationService().showInstantNotification(
+      '🚀 Analysis Complete!',
+      'We\'ve found your perfect career paths. Tap to see the results!',
+    );
+  }
+
+  Future<void> reRunSimulation(Map<String, int> adjustedScores) async {
+    state = state.copyWith(isLoading: true, scores: adjustedScores);
+    
+    final result = QuizResult(
+      userId: _userId,
+      scores: adjustedScores,
+      timestamp: DateTime.now(),
+      recommendedCareers: [],
+    );
+
+    final recommendations = await _repository.getRecommendations(result);
+    final finalResult = QuizResult(
+      userId: _userId,
+      scores: adjustedScores,
+      timestamp: DateTime.now(),
+      recommendedCareers: recommendations,
+    );
+
+    state = state.copyWith(isLoading: false, result: finalResult);
+  }
+
+  void setHistoryResult(QuizResult result) {
+    state = state.copyWith(result: result);
   }
 }
+
+final quizHistoryProvider = FutureProvider<List<QuizResult>>((ref) {
+  final user = ref.watch(authStateChangesProvider).value;
+  final repository = ref.watch(recommendationRepositoryProvider);
+  if (user == null) return [];
+  return repository.getQuizResults(user.id);
+});
 
 final quizProvider = StateNotifierProvider.autoDispose<QuizNotifier, QuizState>((ref) {
   final user = ref.watch(authStateChangesProvider).value;

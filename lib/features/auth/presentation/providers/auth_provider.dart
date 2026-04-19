@@ -11,7 +11,7 @@ import '../../domain/usecases/sign_out_usecase.dart';
 
 // Dependency Injection
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepositoryImpl(FirebaseAuth.instance, FirebaseFirestore.instance);
+  return AuthRepositoryImpl(FirebaseAuth.instance);
 });
 
 final signInUseCaseProvider = Provider((ref) {
@@ -93,6 +93,42 @@ class AuthController extends StateNotifier<AuthState> {
     );
   }
 
+  Future<void> signInWithGoogle() async {
+    state = state.copyWith(isLoading: true, error: null);
+    final result = await _repository.signInWithGoogle();
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, error: failure.message),
+      (user) => state = state.copyWith(isLoading: false, user: user),
+    );
+  }
+
+  Future<void> signInWithApple() async {
+    state = state.copyWith(isLoading: true, error: null);
+    final result = await _repository.signInWithApple();
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, error: failure.message),
+      (user) => state = state.copyWith(isLoading: false, user: user),
+    );
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    state = state.copyWith(isLoading: true, error: null);
+    final result = await _repository.sendPasswordResetEmail(email);
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, error: failure.message),
+      (_) => state = state.copyWith(isLoading: false),
+    );
+  }
+
+  Future<void> sendEmailVerification() async {
+    state = state.copyWith(isLoading: true, error: null);
+    final result = await _repository.sendEmailVerification();
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, error: failure.message),
+      (_) => state = state.copyWith(isLoading: false),
+    );
+  }
+
   Future<void> signOut() async {
     state = state.copyWith(isLoading: true);
     await _signOutUseCase();
@@ -120,6 +156,9 @@ class AuthController extends StateNotifier<AuthState> {
     required String grade,
     required String schoolName,
     required String interestField,
+    String? mbtiProfile,
+    String? parentEmail,
+    String? city,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
     final result = await _repository.updateProfile(
@@ -127,6 +166,9 @@ class AuthController extends StateNotifier<AuthState> {
       grade: grade,
       schoolName: schoolName,
       interestField: interestField,
+      mbtiProfile: mbtiProfile,
+      parentEmail: parentEmail,
+      city: city,
     );
     result.fold(
       (failure) => state = state.copyWith(isLoading: false, error: failure.message),
@@ -137,12 +179,42 @@ class AuthController extends StateNotifier<AuthState> {
             grade: grade,
             schoolName: schoolName,
             interestField: interestField,
+            mbtiProfile: mbtiProfile,
+            parentEmail: parentEmail,
+            city: city,
           );
           state = state.copyWith(isLoading: false, user: updatedUser);
         } else {
           state = state.copyWith(isLoading: false);
         }
       },
+    );
+  }
+
+  Future<void> completeOnboarding({
+    required String grade,
+    required String schoolName,
+    required String marks,
+    required String interestField,
+    required String curiosityField,
+    String? mbtiProfile,
+    String? parentEmail,
+    String? city,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+    final result = await _repository.completeOnboarding(
+      grade: grade,
+      schoolName: schoolName,
+      marks: marks,
+      interestField: interestField,
+      curiosityField: curiosityField,
+      mbtiProfile: mbtiProfile,
+      parentEmail: parentEmail,
+      city: city,
+    );
+    result.fold(
+      (failure) => state = state.copyWith(isLoading: false, error: failure.message),
+      (user) => state = state.copyWith(isLoading: false, user: user),
     );
   }
 }

@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/college_entity.dart';
 import '../../domain/entities/course_entity.dart';
@@ -12,7 +11,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 
 // Repository Provider
 final directoryRepositoryProvider = Provider<DirectoryRepository>((ref) {
-  return DirectoryRepositoryImpl(FirebaseFirestore.instance);
+  return DirectoryRepositoryImpl();
 });
 
 // Use Case Providers
@@ -30,11 +29,8 @@ final getScholarshipsUseCaseProvider = Provider((ref) {
 
 // Future Providers for UI
 final coursesProvider = FutureProvider<List<CourseEntity>>((ref) async {
-  final user = await ref.watch(authStateChangesProvider.future);
-  final category = user?.interestField;
-  
   final useCase = ref.watch(getCoursesUseCaseProvider);
-  final result = await useCase(category: category);
+  final result = await useCase(); // No longer passing category
   return result.fold(
     (failure) => throw failure.message,
     (courses) => courses,
@@ -42,11 +38,8 @@ final coursesProvider = FutureProvider<List<CourseEntity>>((ref) async {
 });
 
 final collegesProvider = FutureProvider<List<CollegeEntity>>((ref) async {
-  final user = await ref.watch(authStateChangesProvider.future);
-  final category = user?.interestField;
-
   final useCase = ref.watch(getCollegesUseCaseProvider);
-  final result = await useCase(category: category);
+  final result = await useCase();
   return result.fold(
     (failure) => throw failure.message,
     (colleges) => colleges,
@@ -54,11 +47,8 @@ final collegesProvider = FutureProvider<List<CollegeEntity>>((ref) async {
 });
 
 final scholarshipsProvider = FutureProvider<List<ScholarshipEntity>>((ref) async {
-  final user = await ref.watch(authStateChangesProvider.future);
-  final category = user?.interestField;
-
   final useCase = ref.watch(getScholarshipsUseCaseProvider);
-  final result = await useCase(category: category);
+  final result = await useCase();
   return result.fold(
     (failure) => throw failure.message,
     (scholarships) => scholarships,

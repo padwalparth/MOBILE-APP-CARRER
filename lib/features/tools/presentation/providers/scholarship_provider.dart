@@ -196,7 +196,16 @@ Why it's a good match for this student.
           error: 'AI matching failed, showing basic results.',
         );
       } catch (innerE) {
-        state = state.copyWith(isLoading: false, error: 'Failed to find scholarships: $e');
+        // Absolute final fallback if even local file fails
+        final absoluteFallbacks = [
+          '**National Means Cum Merit Scholarship**\nFor Class 9-12 students with family income < ₹3.5L.\n🔗 [Apply on NSP](https://scholarships.gov.in)',
+          '**HDFC Badhte Kadam Scholarship**\nFor students from Class 11 to PG courses.\n🔗 [Search on Buddy4Study](https://www.buddy4study.com)',
+        ];
+        state = state.copyWith(
+          isLoading: false, 
+          matches: absoluteFallbacks,
+          error: 'System error: Providing general high-impact scholarships.'
+        );
       }
     }
   }

@@ -7,13 +7,21 @@ import 'package:ai_career_guide/l10n/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'features/settings/presentation/providers/theme_provider.dart';
+import 'core/services/notification_service.dart';
+import 'core/services/supabase_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // Firebase: Auth only
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Supabase: All database operations
+  await SupabaseService.initialize();
+
+  await NotificationService().init();
 
   runApp(const ProviderScope(child: MyApp()));
 }
@@ -26,7 +34,7 @@ class MyApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
 
     return MaterialApp.router(
-      title: 'AcademiAI',
+      title: 'PathwayIQ',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

@@ -96,7 +96,7 @@
     "category": "All",
     "income_limit": 800000,
     "deadline": "March 31",
-    "url": "https://mahadbtmahait.gov.in"
+    "url": "https://mahadbt.maharashtra.gov.in"
   },
   {
     "id": 10,
@@ -108,5 +108,93 @@
     "income_limit": 250000,
     "deadline": "December 31",
     "url": "https://pmsonline.bih.nic.in"
+  },
+  {
+    "id": 11,
+    "name": "HDFC Badhte Kadam Scholarship",
+    "states": ["All"],
+    "grades": ["9", "10", "11", "12", "College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 600000,
+    "deadline": "September 30",
+    "url": "https://www.buddy4study.com/page/hdfc-bank-parivartan-ecss-scholarship"
+  },
+  {
+    "id": 12,
+    "name": "TATA Trust Undergraduate Scholarship",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 400000,
+    "deadline": "August 31",
+    "url": "https://www.tatatrusts.org/our-work/individual-grants-programme/education-grants"
+  },
+  {
+    "id": 13,
+    "name": "Kotak Kanya Scholarship (For Girls Only)",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 600000,
+    "deadline": "September 15",
+    "url": "https://www.kotak.com/en/about-us/csr/kotak-education-foundation/kotak-kanya-scholarship.html"
+  },
+  {
+    "id": 14,
+    "name": "L'Oréal India For Young Women In Science",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 600000,
+    "deadline": "October 15",
+    "url": "https://www.loreal.com/en/india/pages/group/loreal-india-for-young-women-in-science-scholarship/"
+  },
+  {
+    "id": 15,
+    "name": "Keep India Smiling Foundational Scholarship",
+    "states": ["All"],
+    "grades": ["11", "12", "College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 500000,
+    "deadline": "December 31",
+    "url": "https://www.colgate.com/en-in/smile-foundational-scholarship"
+  },
+  {
+    "id": 16,
+    "name": "Aditya Birla Capital Scholarship",
+    "states": ["All"],
+    "grades": ["9", "10", "11", "12", "College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 600000,
+    "deadline": "September 30",
+    "url": "https://www.adityabirlacapital.com/scholarship-program"
+  },
+  {
+    "id": 17,
+    "name": "Sitaram Jindal Foundation Scholarship",
+    "states": ["All"],
+    "grades": ["11", "12", "College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 250000,
+    "deadline": "Year-round",
+    "url": "https://www.sitaramjindalfoundation.org/scholarships-for-students-in-india.php"
+  },
+  {
+    "id": 18,
+    "name": "Legrand Empowering Scholarship",
+    "states": ["All"],
+    "grades": ["College"],
+    "board": ["All"],
+    "category": "All",
+    "income_limit": 500000,
+    "deadline": "August 31",
+    "url": "https://www.legrand.co.in/empowering-scholarship"
   }
 ]

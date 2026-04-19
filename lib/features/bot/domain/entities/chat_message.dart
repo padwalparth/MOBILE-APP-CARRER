@@ -7,6 +7,17 @@ enum MessageType {
   quickReplies,  // shows chip buttons
   roadmapCard,   // shows collapsible roadmap
   skillGap,      // skill gap analysis card
+  counselorEscalation, // shows "talk to expert" card
+}
+
+class CareerFAQ {
+  final String question;
+  final String answer;
+
+  const CareerFAQ({
+    required this.question,
+    required this.answer,
+  });
 }
 
 class CareerTrack {
@@ -20,6 +31,7 @@ class CareerTrack {
   final List<FreeCourse> freeCourses;
   final String alumniStory;
   final String alternateYouDay;  // "Day at 28" simulation
+  final List<CareerFAQ> faqs;    // Profession-specific Q&As
 
   const CareerTrack({
     required this.id,
@@ -32,6 +44,7 @@ class CareerTrack {
     required this.freeCourses,
     required this.alumniStory,
     required this.alternateYouDay,
+    required this.faqs,
   });
 }
 

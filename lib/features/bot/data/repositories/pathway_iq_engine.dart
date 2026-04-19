@@ -1,4 +1,6 @@
+import 'dart:math';
 import 'package:ai_career_guide/features/bot/domain/entities/chat_message.dart';
+import 'package:ai_career_guide/features/bot/data/sources/career_data.dart';
 import 'package:ai_career_guide/core/services/open_router_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -22,6 +24,11 @@ class PathwayIQEngine {
   // Memory fields
   String? userName;
   String? userGoal;
+  
+  // Escalation tracking
+  int _repetitionCount = 0;
+  String? _lastUserMessage;
+  bool counselorEscalated = false;
 
   bool get isInInterviewMode => currentPhase == 'interview';
 
@@ -35,11 +42,43 @@ class PathwayIQEngine {
     }
   }
 
-  // New: Maintain conversation history for the LLM
-  final List<Map<String, String>> _history = [];
+  // Maintain conversation history for the LLM
+  List<Map<String, String>> _history = [];
+
+  Map<String, dynamic> exportState() {
+    return {
+      'onboardingStep': onboardingStep,
+      'studentClass': studentClass,
+      'favSubject': favSubject,
+      'curiosity': curiosity,
+      'currentPhase': currentPhase,
+      'userName': userName,
+      'userGoal': userGoal,
+      'interestTags': interestTags,
+      'history': _history,
+    };
+  }
+
+  void importState(Map<String, dynamic> state) {
+    onboardingStep = state['onboardingStep'] ?? 1;
+    studentClass = state['studentClass'];
+    favSubject = state['favSubject'];
+    curiosity = state['curiosity'];
+    currentPhase = state['currentPhase'] ?? 'onboarding';
+    userName = state['userName'];
+    userGoal = state['userGoal'];
+    if (state['interestTags'] != null) {
+      interestTags.clear();
+      interestTags.addAll(List<String>.from(state['interestTags']));
+    }
+    if (state['history'] != null) {
+      _history = (state['history'] as List).map((e) => Map<String, String>.from(e)).toList();
+    }
+  }
 
   /// Entry point — call this for every user message.
   Future<ChatMessage> process(String userMessage, String uid) async {
+    final lower = userMessage.toLowerCase().trim();
     _tagInterests(userMessage);
     _extractMemory(userMessage);
     
@@ -49,9 +88,6 @@ class PathwayIQEngine {
     }
     
     _history.add({'role': 'user', 'content': userMessage});
-
-    final lower = userMessage.toLowerCase().trim();
-
     // Detect language
     final isHindi = _containsHindi(userMessage);
 
@@ -67,6 +103,9 @@ class PathwayIQEngine {
       return _askQ1();
     }
 
+    final escalation = checkEscalation(userMessage);
+    if (escalation != null) return escalation;
+
     switch (currentPhase) {
       case 'onboarding':
         return _handleOnboarding(userMessage);
@@ -78,6 +117,32 @@ class PathwayIQEngine {
       default:
         return await _handleFreeform(userMessage);
     }
+  }
+
+  ChatMessage? checkEscalation(String userMessage) {
+    final lower = userMessage.toLowerCase().trim();
+
+    // Repetition detection
+    if (_lastUserMessage == lower) {
+      _repetitionCount++;
+    } else {
+      _repetitionCount = 0;
+    }
+    _lastUserMessage = lower;
+
+    // Escalation trigger: Repeated queries or explicit frustration
+    final isFrustrated = lower.contains('not helping') || lower.contains('confused') || lower.contains('don''t understand') || lower.contains('help me');
+    if ((_repetitionCount >= 2 || isFrustrated) && !counselorEscalated) {
+      counselorEscalated = true;
+      return ChatMessage(
+        id: _id(),
+        text: 'I can see this is quite confusing! 🧠 Career decisions are complex, and sometimes a brilliant AI sibling isn\'t enough.\n\nWould you like to speak with a **Certified Career Counselor**? They can review our chat and give you direct human guidance.',
+        isUser: false,
+        timestamp: DateTime.now(),
+        messageType: MessageType.counselorEscalation,
+      );
+    }
+    return null;
   }
 
   // ─── Memory Extraction ────────────────────────────────────────────────────
@@ -382,6 +447,7 @@ Your Goal: Conduct a realistic mock interview.
       final messages = [
         {'role': 'system', 'content': isInterview ? interviewPrompt : advisorPrompt},
         ..._history,
+        {'role': 'user', 'content': userMessage},
       ];
 
       final aiResponse = await _aiService.getChatCompletion(messages);
@@ -395,13 +461,66 @@ Your Goal: Conduct a realistic mock interview.
         messageType: MessageType.text,
       );
     } catch (e) {
+      final fallback = _getDomainFallback(userMessage);
+      _history.add({'role': 'assistant', 'content': fallback});
       return ChatMessage(
         id: _id(),
-        text: "I'm having a little trouble connecting to my brain right now. 🧠 Could you try saying that again? (Error: ${e.toString()})",
+        text: fallback,
         isUser: false,
         timestamp: DateTime.now(),
         messageType: MessageType.text,
       );
+    }
+  }
+
+  Stream<String> streamFreeform(String userMessage) async* {
+    final isInterview = currentPhase == 'interview';
+    
+    // Updated prompt to include suggested follow-up questions
+    final advisorPrompt = """
+You are PathwayIQ, a warm, empathetic, and highly intelligent career and education advisor for Indian students.
+Your personality: "Brilliant older sibling" — helpful, encouraging, and never judgmental.
+
+Student Profile:
+- Class/Level: ${studentClass ?? 'Not specified'}
+- Favorite Subject: ${favSubject ?? 'Not specified'}
+- Curiosity: ${curiosity ?? 'Not specified'}
+- Current Phase: $currentPhase
+- Selected Career Path: ${selectedTrack?.name ?? 'None selected yet'}
+- Interest Tags: ${interestTags.join(', ')}
+
+Guidelines:
+1. Speak naturally in English. If the user uses Hindi or Hinglish, respond in a mix of Hindi/English (Hinglish).
+2. Use markdown for emphasis (bolding key terms).
+3. If they ask about careers, always keep their interests in mind.
+4. **SUGGESTED QUESTIONS**: At the very end of your response, provide exactly 3 suggested follow-up questions for the student.
+   FORMAT: Use the tag [SUGGESTIONS] followed by questions separated by | (e.g., [SUGGESTIONS] How do I apply? | What is the salary? | Best colleges?).
+""";
+
+    final interviewPrompt = """
+You are a Senior Technical Recruiter at a top Indian company. 
+Conduct a realistic mock interview for: ${selectedTrack?.name ?? 'General Professional'}.
+Same suggestion format applies: [SUGGESTIONS] question1 | question2 | question3
+""";
+
+    final messages = [
+      {'role': 'system', 'content': isInterview ? interviewPrompt : advisorPrompt},
+      ..._history,
+      {'role': 'user', 'content': userMessage},
+    ];
+
+    try {
+      String fullResponse = "";
+      await for (final chunk in _aiService.streamChatCompletion(messages)) {
+        fullResponse += chunk;
+        yield chunk;
+      }
+      // Add to history once complete
+      _history.add({'role': 'assistant', 'content': fullResponse});
+    } catch (e) {
+      final fallback = _getDomainFallback(userMessage);
+      _history.add({'role': 'assistant', 'content': fallback});
+      yield fallback;
     }
   }
 
@@ -418,294 +537,10 @@ Your Goal: Conduct a realistic mock interview.
   // ─── Career Track Builder ──────────────────────────────────────────────────
 
   List<CareerTrack> _buildTracks(String subject, String curiosity, String level) {
-    final sub = subject.toLowerCase();
-    final cur = curiosity.toLowerCase();
-
-    // Tech/Maths path
-    if (sub.contains('math') || sub.contains('physics') || sub.contains('comput')) {
-      return _techTracks(cur);
-    }
-    // Bio/Medical path
-    if (sub.contains('bio') || sub.contains('chemistry') || sub.contains('medical') || sub.contains('doctor')) {
-      return _medicalTracks(cur);
-    }
-    // Commerce/Economics
-    if (sub.contains('econ') || sub.contains('commerce') || sub.contains('account') || sub.contains('business')) {
-      return _commerceTracks(cur);
-    }
-    // Arts/History
-    if (sub.contains('hist') || sub.contains('geog') || sub.contains('art') || sub.contains('music') || sub.contains('litera')) {
-      return _artsTracks(cur);
-    }
-    // Default: general
-    return _generalTracks(cur);
+    return CareerData.getInitialRecommendations(subject, curiosity);
   }
 
-  List<CareerTrack> _techTracks(String curiosity) => [
-    CareerTrack(
-      id: 'software_engineering',
-      name: 'Software Engineering',
-      emoji: '💻',
-      trackType: 'common',
-      description: 'Build the apps and systems that power the world. High demand, great pay, remote-friendly.',
-      salaryRange: '₹6–35 LPA (fresher to 5 years exp)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIT Bombay', city: 'Mumbai', admissionCriteria: 'JEE Advanced top 2500 rank'),
-        GovernmentInstitution(name: 'IIT Delhi', city: 'New Delhi', admissionCriteria: 'JEE Advanced top 1500 rank'),
-        GovernmentInstitution(name: 'NIT Trichy', city: 'Tiruchirappalli', admissionCriteria: 'JEE Main top 5000 rank'),
-        GovernmentInstitution(name: 'IIIT Hyderabad', city: 'Hyderabad', admissionCriteria: 'JEE Main / UGEE entrance'),
-        GovernmentInstitution(name: 'BIT Mesra', city: 'Ranchi', admissionCriteria: 'JEE Main score + counselling'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'CS50: Introduction to Computer Science', platform: 'Harvard / edX (free)', url: 'https://cs50.harvard.edu'),
-        FreeCourse(name: 'Problem Solving in Python (NPTEL)', platform: 'SWAYAM / NPTEL', url: 'https://swayam.gov.in'),
-      ],
-      alumniStory: '**Priya, 28, SDE-2 at Zomato, Bangalore** — "I was a Maths nerd from Nagpur who had no idea what software engineers actually do. I joined NIT Nagpur, struggled through 1st year, then interned at a startup in 3rd year. Got a ₹18 LPA offer before final exams. Now I work on backend systems used by 5 crore people daily. The best part? I work from home twice a week." 🚀',
-      alternateYouDay: '7:30am: Wake up, coffee. Check GitHub notifications — your PR got merged overnight. 9am: Standup with the team. Work on a feature that 2 million users will see. 1pm: Lunch, quick chess game online. 3pm: Code review + mentoring an intern. 6pm: Done. Evening walk. No overtime today. Salary: ₹24 LPA + ESOPs.',
-    ),
-    CareerTrack(
-      id: 'ai_ml_engineer',
-      name: 'AI/ML Engineer',
-      emoji: '🤖',
-      trackType: 'emerging',
-      description: 'The hottest field of the decade. Build intelligent systems, generative AI, and data products.',
-      salaryRange: '₹8–50 LPA (huge demand, limited supply)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IISc Bangalore', city: 'Bangalore', admissionCriteria: 'KVPY / JEE + GATE for PG'),
-        GovernmentInstitution(name: 'IIT Madras', city: 'Chennai', admissionCriteria: 'JEE Advanced top 3000 rank'),
-        GovernmentInstitution(name: 'IIIT Bangalore', city: 'Bangalore', admissionCriteria: 'KCET / Direct Admissions'),
-        GovernmentInstitution(name: 'IIT Kharagpur', city: 'Kharagpur', admissionCriteria: 'JEE Advanced'),
-        GovernmentInstitution(name: 'NIT Surathkal', city: 'Mangalore', admissionCriteria: 'JEE Main top 8000'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Machine Learning Specialization by Andrew Ng', platform: 'Coursera (audit free)', url: 'https://coursera.org/specializations/machine-learning-introduction'),
-        FreeCourse(name: 'Fast.ai Practical Deep Learning', platform: 'fast.ai (completely free)', url: 'https://fast.ai'),
-      ],
-      alumniStory: '**Arjun, 27, ML Engineer at a Pune startup** — "I failed JEE twice. Joined a tier-2 college, spent 2 years on Kaggle and open-source. By graduation I had 3 real ML projects on GitHub. Got hired at ₹22 LPA. Now building an AI that predicts crop disease for farmers. More satisfying than any FAANG job." 🌾🤖',
-      alternateYouDay: '9am: Review model performance metrics — your accuracy improved by 2% overnight! Team is excited. 11am: Experiment with a new architecture. 2pm: Present findings to product team. 5pm: Done. Enroll in a new paper reading group online. Salary: ₹28 LPA + equity.',
-    ),
-    CareerTrack(
-      id: 'tech_entrepreneur',
-      name: 'Tech Entrepreneur',
-      emoji: '🚀',
-      trackType: 'hybrid',
-      description: 'Combine your technical + curiosity skills to build your own product/startup.',
-      salaryRange: '₹0 – unlimited (high risk, high reward). Many founders exit at ₹1–50 Cr.',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIT Bombay (E-Cell)', city: 'Mumbai', admissionCriteria: 'JEE Advanced + startup ecosystem'),
-        GovernmentInstitution(name: 'IIM Ahmedabad (CIIE)', city: 'Ahmedabad', admissionCriteria: 'CAT + startup incubation programs'),
-        GovernmentInstitution(name: 'BITS Pilani', city: 'Pilani/Goa/Hyd', admissionCriteria: 'BITSAT score'),
-        GovernmentInstitution(name: 'NIT Warangal', city: 'Warangal', admissionCriteria: 'JEE Main'),
-        GovernmentInstitution(name: 'IIT Kharagpur (STEP)', city: 'Kharagpur', admissionCriteria: 'JEE Advanced + STEP incubator'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'How to Start a Startup by Sam Altman', platform: 'Y Combinator (YouTube, free)', url: 'https://youtube.com/ycombinator'),
-        FreeCourse(name: 'Entrepreneurship in Emerging Economies (MIT)', platform: 'edX (audit free)', url: 'https://www.edx.org'),
-      ],
-      alumniStory: '**Sneha, 27, Founder, EdTech startup, Jaipur** — "I studied CS at NIT Jaipur but always wanted to build things. In 3rd year I launched a tutoring app for Class 10 students — 200 users in month 1. Dropped my final-semester job offer, went full-time. Now have 40k users and raised ₹1.2 Cr seed. Hardest but most alive I\'ve ever felt." 💡',
-      alternateYouDay: '7am: Check app metrics, user reviews. 8:30am: Team standup — 6 people who believe in your vision. 11am: Investor call (went well!). 2pm: User feedback session — a student from Bihar says your app helped them clear NEET. You tear up a little. 7pm: Finally head home. Not always glamorous, but always meaningful.',
-    ),
-  ];
-
-  List<CareerTrack> _medicalTracks(String curiosity) => [
-    CareerTrack(
-      id: 'doctor_mbbs',
-      name: 'Doctor (MBBS + MD)',
-      emoji: '🩺',
-      trackType: 'common',
-      description: 'The most respected profession in India. Long path, but deeply fulfilling. Requires NEET-UG.',
-      salaryRange: '₹6–12 LPA (MBBS fresher) → ₹20–80 LPA (post MD/MS specialization)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'AIIMS New Delhi', city: 'New Delhi', admissionCriteria: 'NEET-UG top 50 rank (OC)'),
-        GovernmentInstitution(name: 'JIPMER Puducherry', city: 'Puducherry', admissionCriteria: 'NEET-UG top 500 rank'),
-        GovernmentInstitution(name: 'BHU (IMS)', city: 'Varanasi', admissionCriteria: 'NEET-UG + BHU counselling'),
-        GovernmentInstitution(name: 'Lady Hardinge Medical College', city: 'New Delhi', admissionCriteria: 'NEET-UG MCC counselling'),
-        GovernmentInstitution(name: 'Maulana Azad Medical College', city: 'New Delhi', admissionCriteria: 'NEET-UG MCC counselling'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'NEET Biology Masterclass', platform: 'Vedantu (YouTube, free)', url: 'https://youtube.com/@VedantuBiology'),
-        FreeCourse(name: 'NCERT Exemplar Solutions', platform: 'NCERT Official (free)', url: 'https://ncert.nic.in'),
-      ],
-      alumniStory: '**Dr. Rahul, 28, Resident Doctor (Pediatrics), AIIMS Bhopal** — "I\'m from a small town in MP. Failed NEET in my first attempt. My parents thought I should try something else. I didn\'t. Second attempt — AIR 312. Now completing my MD. The day a 3-year-old patient recovered under my care, I knew every late night was worth it." 🏥',
-      alternateYouDay: '6am: Morning ward rounds. 8am: OPD — 30 patients by noon. 2pm: A complex case that requires research. 5pm: Post-duty, reading a new paper on pediatric nutrition. 7pm: Home. Tired but fulfilled. Salary as senior resident: ₹1.2L/month + government accommodation.',
-    ),
-    CareerTrack(
-      id: 'biotech_researcher',
-      name: 'Biotech / Research Scientist',
-      emoji: '🧬',
-      trackType: 'emerging',
-      description: 'Work on medicines, GMO crops, gene therapy, or cancer research. India needs more scientists!',
-      salaryRange: '₹5–18 LPA (govt) / ₹10–40 LPA (pharma/biotech industry)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IISc Bangalore', city: 'Bangalore', admissionCriteria: 'KVPY / IISER Aptitude Test'),
-        GovernmentInstitution(name: 'IISER Pune', city: 'Pune', admissionCriteria: 'IISER Aptitude Test / JEE'),
-        GovernmentInstitution(name: 'JNU (School of Life Sciences)', city: 'New Delhi', admissionCriteria: 'CUET + JNU entrance'),
-        GovernmentInstitution(name: 'Banaras Hindu University', city: 'Varanasi', admissionCriteria: 'CUET + BHU entrance'),
-        GovernmentInstitution(name: 'University of Hyderabad', city: 'Hyderabad', admissionCriteria: 'CUET'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Introduction to Biology (MIT OpenCourseWare)', platform: 'MIT OCW (free)', url: 'https://ocw.mit.edu/courses/7-01sc-fundamentals-of-biology-fall-2011/'),
-        FreeCourse(name: 'Bioinformatics Specialization', platform: 'Coursera / UC San Diego (audit free)', url: 'https://coursera.org/specializations/bioinformatics'),
-      ],
-      alumniStory: '**Divya, 27, Research Associate, TIFR Mumbai** — "Everyone told me research doesn\'t pay. I ignored them. I joined IISER Kolkata, published 2 papers during my BS-MS. Got into TIFR for PhD with a stipend of ₹37,000/month + free accommodation. I study how gut bacteria affect brain health. It\'s the most fascinating puzzle I\'ve ever worked on." 🔬',
-      alternateYouDay: '8am: Lab meeting — your experiment results are finally significant after 3 months! High-fives all around. 10am: Deep work — running PCR assays. 1pm: Lunch with labmates (your tribe). 3pm: Reading a new Nature paper that could change your research direction. 6pm: Done. Play badminton. Housing provided. Stipend: ₹37k + fellowship.',
-    ),
-    CareerTrack(
-      id: 'health_tech',
-      name: 'Health Tech Innovator',
-      emoji: '🏥💻',
-      trackType: 'hybrid',
-      description: 'Combine biology + technology to build healthcare products, apps, and diagnostic tools.',
-      salaryRange: '₹8–30 LPA (health-tech companies, MedTech startups)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIT Bombay (Biomedical)', city: 'Mumbai', admissionCriteria: 'JEE Advanced'),
-        GovernmentInstitution(name: 'IIT Delhi (Biomedical)', city: 'New Delhi', admissionCriteria: 'JEE Advanced'),
-        GovernmentInstitution(name: 'AIIMS (B.Sc. courses)', city: 'Multi-city', admissionCriteria: 'NEET + AIIMS entrance'),
-        GovernmentInstitution(name: 'Manipal Institute of Technology', city: 'Manipal', admissionCriteria: 'MET entrance / Direct admission'),
-        GovernmentInstitution(name: 'SRM University', city: 'Chennai', admissionCriteria: 'SRMJEEE / JEE Main'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Health Informatics on FHIR (Johns Hopkins)', platform: 'Coursera (audit free)', url: 'https://coursera.org'),
-        FreeCourse(name: 'AI for Medical Diagnosis', platform: 'deeplearning.ai (free audit)', url: 'https://deeplearning.ai'),
-      ],
-      alumniStory: '**Karan, 28, Product Manager at Practo, Bangalore** — "I studied Biomedical Engineering at IIT Delhi. Couldn\'t decide between medicine and tech. Health-tech was my answer. Now I design the doctor appointment system used by 10 million patients. I don\'t write code anymore but I speak both languages — doctor and engineer. That\'s my superpower." ⚡',
-      alternateYouDay: '9am: Review user feedback from doctors on the new telemedicine feature. 11am: Sprint planning with engineering team. 2pm: Demo to hospital partners. 4pm: Strategy doc for the next quarter. 6pm: Wrap up. Gym. Salary: ₹22 LPA + health benefits. Making healthcare accessible — feels like meaningful work.',
-    ),
-  ];
-
-  List<CareerTrack> _commerceTracks(String curiosity) => [
-    CareerTrack(
-      id: 'chartered_accountant',
-      name: 'Chartered Accountant (CA)',
-      emoji: '📊',
-      trackType: 'common',
-      description: 'One of India\'s most trusted professions. High demand, respected, and excellent pay after qualifying.',
-      salaryRange: '₹7–25 LPA (fresher CA) + own practice potential',
-      topInstitutions: [
-        GovernmentInstitution(name: 'ICAI (Institute of Chartered Accountants)', city: 'Pan India', admissionCriteria: 'CA Foundation after Class 12'),
-        GovernmentInstitution(name: 'SRCC (B.Com Hons)', city: 'New Delhi', admissionCriteria: 'CUET 95%+ score'),
-        GovernmentInstitution(name: 'LSR (Lady Shri Ram)', city: 'New Delhi', admissionCriteria: 'CUET 95%+ score'),
-        GovernmentInstitution(name: 'Christ University (B.Com)', city: 'Bangalore', admissionCriteria: 'Direct admission / entrance'),
-        GovernmentInstitution(name: 'Narsee Monjee College', city: 'Mumbai', admissionCriteria: 'Merit / Entrance Test'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'CA Foundation Free Course', platform: 'ICAI e-learning (free for students)', url: 'https://icai.org'),
-        FreeCourse(name: 'Financial Accounting Basics', platform: 'NPTEL SWAYAM (free)', url: 'https://swayam.gov.in'),
-      ],
-      alumniStory: '**Meera, 27, CA at Deloitte, Mumbai** — "Commerce felt boring in school but CA changed my life. The 3-year articleship was tough — 80-hour weeks, minimal pay. But the day I cleared the Final exam, everything changed. Now managing ₹500 Cr audits. I have more financial intelligence than most MBAs I know." 💼',
-      alternateYouDay: '9am: Review audit files with your team. 11am: Client meeting — a listed company\'s CFO values your opinion. 2pm: Technical research on new tax regulation. 5pm: Done, usually. Weekdays are structured. Tax season is intense. Salary: ₹12 LPA at Big4, ₹25 LPA in 4 years.',
-    ),
-    CareerTrack(
-      id: 'product_manager',
-      name: 'Product Manager (Tech)',
-      emoji: '🎯',
-      trackType: 'emerging',
-      description: 'Sit at the intersection of business, tech, and users. Build products millions love.',
-      salaryRange: '₹10–40 LPA (one of the highest-paid non-coding roles)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIM Ahmedabad (MBA)', city: 'Ahmedabad', admissionCriteria: 'CAT 99%ile + WAT-PI'),
-        GovernmentInstitution(name: 'IIM Bangalore (MBA)', city: 'Bangalore', admissionCriteria: 'CAT 98%ile + experience'),
-        GovernmentInstitution(name: 'XLRI Jamshedpur (BM)', city: 'Jamshedpur', admissionCriteria: 'XAT 95%ile'),
-        GovernmentInstitution(name: 'FMS Delhi (MBA)', city: 'New Delhi', admissionCriteria: 'CAT 98%ile + FMS PI'),
-        GovernmentInstitution(name: 'MDI Gurgaon', city: 'Gurgaon', admissionCriteria: 'CAT 95%ile'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Product Management First Principles', platform: 'Reforge blog + Medium (free)', url: 'https://reforge.com/blog'),
-        FreeCourse(name: 'How to Build a Startup (Steve Blank)', platform: 'Udacity (free)', url: 'https://udacity.com'),
-      ],
-      alumniStory: '**Vikram, 28, APM at Swiggy, Bangalore** — "I was a Commerce student who loved psychology and data. Did B.Com from SRCC, worked 2 years at a startup, then cracked CAT, got into IIM-L. Swiggy hired me before placement season ended. Now I own the \'Scheduled Delivery\' feature — used by 3 million users. Best accident of my life." 📱',
-      alternateYouDay: '8am: Check user metrics — your feature\'s Day-7 retention is up 12%. Team celebration slack message. 10am: User research interviews (talking to actual customers — you love this). 1pm: Prioritization meeting. 3pm: Write PRD for next quarter feature. 5pm: Done. Startup dinners optional. Salary: ₹22 LPA + ESOPs.',
-    ),
-    CareerTrack(
-      id: 'finance_analyst',
-      name: 'Investment / Finance Analyst',
-      emoji: '📈',
-      trackType: 'hybrid',
-      description: 'Combine business acumen with data to work in banking, VC, or corporate finance.',
-      salaryRange: '₹6–35 LPA (IB & PE can hit ₹50 LPA+ at top firms)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIM Calcutta (Finance)', city: 'Kolkata', admissionCriteria: 'CAT 99%ile'),
-        GovernmentInstitution(name: 'NISM (BSE Institute)', city: 'Mumbai', admissionCriteria: 'Entrance + Direct'),
-        GovernmentInstitution(name: 'JNU (MA Economics)', city: 'New Delhi', admissionCriteria: 'CUET + JNU entrance'),
-        GovernmentInstitution(name: 'DSE (Delhi School of Economics)', city: 'New Delhi', admissionCriteria: 'Entrance + merit'),
-        GovernmentInstitution(name: 'Madras School of Economics', city: 'Chennai', admissionCriteria: 'Entrance test'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Financial Markets by Robert Shiller (Yale)', platform: 'Coursera (audit free)', url: 'https://coursera.org/learn/financial-markets-global'),
-        FreeCourse(name: 'CFA Level 1 Prep (free materials)', platform: 'CFA Institute (free readings)', url: 'https://cfainstitute.org'),
-      ],
-      alumniStory: '**Ananya, 27, Equity Research Analyst at ICICI Securities** — "I was obsessed with stock markets from Class 11. Did B.Com from SRCC, got CFA Level 1 in final year. Joined ICICI Securities straight out of college. Now I cover the pharma sector — write research reports that move stock prices. Power trip? Absolutely." 📊',
-      alternateYouDay: '7am: Markets open — quick scan of overnight news affecting your coverage stocks. 9am: Model update on a company. 11am: Publish note to clients. 2pm: Conference call with company management. 5pm market close. 6pm: Done usually. Salary: ₹8 LPA fresher → ₹20 LPA in 3 years.',
-    ),
-  ];
-
-  List<CareerTrack> _artsTracks(String curiosity) => [
-    CareerTrack(
-      id: 'civil_services',
-      name: 'Civil Services (IAS/IPS/IFS)',
-      emoji: '🏛',
-      trackType: 'common',
-      description: 'Lead India\'s administration. Immense power, respect, and the chance to change millions of lives.',
-      salaryRange: '₹56,100–₹2,50,000/month (7th Pay Commission + perks worth ₹30–50 LPA equivalent)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'UPSC (Union Public Service Commission)', city: 'Pan India', admissionCriteria: 'Graduation + 3-stage exam (Prelims, Mains, Interview)'),
-        GovernmentInstitution(name: 'Delhi University (BA Hons)', city: 'New Delhi', admissionCriteria: 'CUET score'),
-        GovernmentInstitution(name: 'Jawaharlal Nehru University', city: 'New Delhi', admissionCriteria: 'CUET + JNU entrance'),
-        GovernmentInstitution(name: 'Hyderabad Central University', city: 'Hyderabad', admissionCriteria: 'CUET'),
-        GovernmentInstitution(name: 'BHU (Social Sciences)', city: 'Varanasi', admissionCriteria: 'CUET + BHU counselling'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'UPSC Prelims + Mains Free Content', platform: 'Drishti IAS YouTube (free)', url: 'https://youtube.com/@DrishtiIASChannel'),
-        FreeCourse(name: 'Indian Polity & Governance (Lakshmikanth)', platform: 'NCERT + open library (free)', url: 'https://ncert.nic.in'),
-      ],
-      alumniStory: '**Aditya, 28, IAS Probationer, LBSNAA Mussoorie** — "I was from a middle-class family in Allahabad. No coaching, just NCERT books and YouTube. Failed twice. Third attempt — AIR 89. The day I received my appointment letter my father cried. I could too. Now I\'m learning to govern a district. Nothing compares to this responsibility." 🇮🇳',
-      alternateYouDay: '6am: Morning PT at LBSNAA campus. 8am: Lectures on district administration and governance. 1pm: Case study discussions — real policy problems. 4pm: Field visits to nearby villages. 7pm: Study. Stipend: ₹45,000/month during training. After posting: Official bungalow, car, staff. Power to make real change.',
-    ),
-    CareerTrack(
-      id: 'journalism_media',
-      name: 'Journalism & Media',
-      emoji: '📰',
-      trackType: 'emerging',
-      description: 'Tell India\'s stories. Digital media, investigative journalism, documentary filmmaking.',
-      salaryRange: '₹3–20 LPA (mainstream); digital creators can earn ₹50L+ via YouTube/brand deals',
-      topInstitutions: [
-        GovernmentInstitution(name: 'IIMC (Indian Institute of Mass Communication)', city: 'New Delhi', admissionCriteria: 'Graduation + IIMC Entrance Exam'),
-        GovernmentInstitution(name: 'AJK MCRC, Jamia Millia', city: 'New Delhi', admissionCriteria: 'Jamia Entrance Test'),
-        GovernmentInstitution(name: 'Symbiosis Institute of Media & Comm.', city: 'Pune', admissionCriteria: 'SNAP score'),
-        GovernmentInstitution(name: 'DU (Journalism BA Hons)', city: 'New Delhi', admissionCriteria: 'CUET score'),
-        GovernmentInstitution(name: 'Mumbai University (BMM)', city: 'Mumbai', admissionCriteria: 'Class 12 merit'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Introduction to Journalism (Knight Centre)', platform: 'Coursera / Knight Centre (free)', url: 'https://knightcenter.utexas.edu'),
-        FreeCourse(name: 'Digital Storytelling & Social Media', platform: 'Google News Initiative (free)', url: 'https://newsinitiative.withgoogle.com'),
-      ],
-      alumniStory: '**Shreya, 27, Investigative Reporter, The Wire** — "I did English Hons from Miranda House, delhi. Never fit the \'IT job\' mold. Interned at a digital news outlet in 2nd year. Published my first story — 200 shares. By graduation, I had a real byline. Now I cover corporate accountability stories. My work has led to two official inquiries. This is power." 🗣',
-      alternateYouDay: '9am: Source call — someone is leaking documents on a corporate fraud case. 11am: Write 1000 words by noon. 2pm: Editor review. 4pm: Story published — goes viral on Twitter. 6pm: More source DMs coming in. It\'s chaotic, never boring, and completely addictive. Salary: ₹6 LPA. Impact: immeasurable.',
-    ),
-    CareerTrack(
-      id: 'ux_design',
-      name: 'UX/Design + Storytelling',
-      emoji: '🎨',
-      trackType: 'hybrid',
-      description: 'Combine creative arts with human psychology to design products people love.',
-      salaryRange: '₹5–25 LPA (UX designers at product companies)',
-      topInstitutions: [
-        GovernmentInstitution(name: 'NID Ahmedabad (B.Des)', city: 'Ahmedabad', admissionCriteria: 'NID Prelims + Studio Test'),
-        GovernmentInstitution(name: 'IIT Bombay IDC (M.Des)', city: 'Mumbai', admissionCriteria: 'UCEED / CEED entrance'),
-        GovernmentInstitution(name: 'NID Bangalore', city: 'Bangalore', admissionCriteria: 'NID Prelims + Mains'),
-        GovernmentInstitution(name: 'NIFT Delhi (B.Des)', city: 'New Delhi', admissionCriteria: 'NIFT Entrance + Situation Test'),
-        GovernmentInstitution(name: 'Srishti Manipal Institute', city: 'Bangalore', admissionCriteria: 'Portfolio + Interview'),
-      ],
-      freeCourses: [
-        FreeCourse(name: 'Google UX Design Certificate', platform: 'Coursera (financial aid available = free)', url: 'https://coursera.org/professional-certificates/google-ux-design'),
-        FreeCourse(name: 'Figma for Beginners', platform: 'Figma.com official (free)', url: 'https://figma.com/resources/learn-design/'),
-      ],
-      alumniStory: '**Nandini, 27, Senior UX Designer at MakeMyTrip** — "I was a History student who loved sketching and hated coding. Discovered UX design in my gap year. Did 3 internships, built a portfolio. Got my first job at ₹6 LPA in a startup. In 3 years, jumped to MakeMyTrip at ₹18 LPA. I design the experience 5 million travelers use every month. Art was never \'useless\'." 🎨',
-      alternateYouDay: '9am: Review user research data from last week. 11am: Design wireframes in Figma — deep creative work. 1pm: Lunch with cross-functional team. 2pm: Usability testing session with 5 real users. 5pm: Iterate on designs based on feedback. 6pm: Done. Sketch personal projects in the evening. Salary: ₹18 LPA. Creative freedom: priceless.',
-    ),
-  ];
-
-  List<CareerTrack> _generalTracks(String curiosity) => _techTracks(curiosity);
+  List<CareerTrack> _generalTracks(String curiosity) => CareerData.getInitialRecommendations('', curiosity);
 
   // ─── Roadmap Builder ───────────────────────────────────────────────────────
 
@@ -830,4 +665,44 @@ Your Goal: Conduct a realistic mock interview.
   }
 
   String _id() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  // ─── Domain-Specific Fallback Responses ──────────────────────────────────
+
+  static const List<String> _engineeringFallbacks = [
+    '🔧 **Engineering Insight:** India produces over 1.5 million engineers every year, but only the top 20% land high-paying roles. The key differentiator? **Projects and internships** — not just marks. Start building something small today, whether it\'s a website, a robot, or a simple app. Recruiters at companies like TCS, Infosys, and even Google India look for hands-on experience over textbook knowledge.\n\nTry asking me about **specific branches** like CS, Mechanical, or Civil — I can break down the scope, salary, and top colleges for each!',
+    '💻 **Top Engineering Branches in 2026:** Based on placement data across IITs and NITs, here are the highest-demand branches right now:\n\n1. **Computer Science & AI/ML** — ₹12–50 LPA (highest demand)\n2. **Data Science & Analytics** — ₹8–35 LPA\n3. **Electronics & Communication** — ₹6–20 LPA\n4. **Mechanical (with Robotics)** — ₹5–18 LPA\n5. **Civil (with Smart Cities focus)** — ₹5–15 LPA\n\nThe best part? You don\'t need to decide everything right now. Most students pivot after 2nd year based on their interests. **Focus on fundamentals first** — DSA, mathematics, and one programming language.',
+    '🏛 **Government Engineering Colleges — The Smart Strategy:** If your JEE Main rank is between 5,000–50,000, you have excellent options beyond just IITs:\n\n• **NITs** (31 across India) — great placements, ₹1.5L/year fees\n• **IIITs** (25 institutes) — focused on IT/CS, excellent ROI\n• **BITS Pilani** — BITSAT score-based, no JEE needed\n• **DTU / NSUT Delhi** — rival NIT placements\n\n**Pro tip:** Don\'t just chase brand names. Check the **median placement package** and **industry connections** of each college. A Tier-2 college with strong alumni network can beat a Tier-1 with weak placements.',
+    '📚 **Free Resources to Start Your Engineering Prep Today:**\n\n• **JEE Mains:** Unacademy Atoms (YouTube, free), Vedantu JEE (free tier)\n• **Coding:** CS50 by Harvard (edX, free), freeCodeCamp\n• **Competitive Programming:** Codeforces, LeetCode (free tier)\n• **Projects:** Build a portfolio on GitHub — even a calculator app counts!\n• **NPTEL Courses:** Free courses from IIT professors with certificates\n\nThe students who crack top companies don\'t just study — they **build, break, and rebuild**. Start with 30 minutes of coding daily. Consistency beats intensity every time. 🚀',
+    '🤝 **Career Comparison — Engineering Paths:**\n\n**Software Engineer vs Product Manager:**\n• SWE: Code-heavy, ₹8–40 LPA, remote-friendly\n• PM: Strategy + user focus, ₹10–35 LPA, people skills essential\n\n**Core Engineering vs IT:**\n• Core (Mech/Civil/Electrical): Stable govt jobs (GATE), slower growth\n• IT/CS: Fast growth, startup opportunities, global demand\n\n**Research vs Industry:**\n• Research: PhD path, ₹30–50k stipend, intellectual satisfaction\n• Industry: Immediate salary, faster career progression\n\nThere\'s no single "best" path — it depends on whether you love **building things**, **solving puzzles**, or **leading people**. What excites you most?',
+  ];
+
+  static const List<String> _medicalFallbacks = [
+    '🩺 **Medical Career Overview:** Medicine in India is one of the most rewarding but also demanding paths. Here\'s what you need to know:\n\n• **MBBS Duration:** 5.5 years (including internship)\n• **Entry Exam:** NEET-UG (single national exam since 2016)\n• **Seats:** ~1,08,000 across India (govt + private)\n• **Govt College Fees:** ₹15,000–₹50,000/year\n• **Starting Salary (post MBBS):** ₹6–12 LPA\n• **Post MD/MS:** ₹20–80 LPA depending on specialization\n\nThe path is long, but **every senior doctor will tell you** — the moment you save your first life, everything becomes worth it. 🏥',
+    '📊 **Top Medical Specializations by Demand & Salary (2026):**\n\n1. **Cardiology** — ₹25–80 LPA (highest demand in metros)\n2. **Orthopedics** — ₹20–60 LPA (sports medicine growing fast)\n3. **Dermatology** — ₹15–50 LPA (cosmetic + clinical)\n4. **Radiology** — ₹18–45 LPA (AI-assisted imaging is the future)\n5. **Pediatrics** — ₹12–35 LPA (always in demand)\n\n**Emerging fields:** Genomics, Telemedicine, and AI in Healthcare are creating entirely new career paths that combine medicine with technology. If you\'re interested in both bio and tech, **Health Tech** might be your sweet spot!',
+    '🏛 **Top Government Medical Colleges in India:**\n\n1. **AIIMS New Delhi** — NEET rank under 50 (general)\n2. **JIPMER Puducherry** — NEET rank under 500\n3. **CMC Vellore** — NEET + separate entrance\n4. **Maulana Azad Medical College, Delhi** — NEET counselling\n5. **Lady Hardinge Medical College, Delhi** — NEET counselling\n6. **BHU IMS, Varanasi** — NEET + BHU counselling\n7. **Grant Medical College, Mumbai** — NEET state quota\n\n**Strategy tip:** Don\'t ignore state-level government colleges. Many offer **excellent clinical exposure** with fees under ₹25,000/year. Your NEET score + state domicile quota can get you a great seat even at a 50,000 rank.',
+    '📚 **NEET Preparation Strategy — From Toppers:**\n\n• **NCERT is the Bible:** 90% of NEET questions come directly from NCERT Biology, Physics, and Chemistry\n• **Biology (360 marks):** Focus on Human Physiology, Genetics, and Ecology — these alone cover 40% of Bio marks\n• **Physics (180 marks):** Mechanics + Optics + Modern Physics — practice problems daily\n• **Chemistry (180 marks):** Organic Chemistry reactions + Inorganic NCERT tables\n\n**Daily Schedule (Class 11-12):**\n• 6 hours school + 4 hours focused study + 1 hour revision\n• Weekly full-length mock tests from December onwards\n• **Free resources:** Vedantu NEET (YouTube), Allen DLP modules\n\nRemember: **NEET rewards consistency, not last-minute cramming.** Start today! 🎯',
+    '🔬 **Beyond MBBS — Alternative Medical Careers:**\n\nNot everyone needs to be a doctor to work in healthcare:\n\n• **BDS (Dentistry):** 5 years, NEET-based, ₹5–25 LPA\n• **BAMS/BHMS (Ayurveda/Homeopathy):** Growing demand in wellness\n• **B.Sc Nursing:** 4 years, huge global demand (UK, US, Gulf)\n• **Pharmacy (B.Pharm/D.Pharm):** Pharma industry worth ₹4 lakh crore\n• **Physiotherapy (BPT):** Sports medicine + rehab, ₹4–15 LPA\n• **Biomedical Engineering:** Medical devices + healthtech startups\n• **Public Health (MPH):** Policy + epidemiology, WHO/UNICEF careers\n\nEach of these has a **unique career trajectory** with less competition than MBBS. The healthcare ecosystem needs all of these professionals. Which one interests you?',
+  ];
+
+  String _getDomainFallback(String userMessage) {
+    final lower = userMessage.toLowerCase();
+    final random = Random();
+
+    // Check if user's context is medical
+    final isMedical = lower.contains('doctor') ||
+        lower.contains('medical') ||
+        lower.contains('mbbs') ||
+        lower.contains('neet') ||
+        lower.contains('medicine') ||
+        lower.contains('hospital') ||
+        lower.contains('bio') ||
+        (favSubject != null && (favSubject!.toLowerCase().contains('bio') || favSubject!.toLowerCase().contains('medical'))) ||
+        (selectedTrack != null && (selectedTrack!.id.contains('doctor') || selectedTrack!.id.contains('medical') || selectedTrack!.id.contains('biotech') || selectedTrack!.id.contains('health'))) ||
+        interestTags.any((tag) => tag.contains('medical'));
+
+    if (isMedical) {
+      return _medicalFallbacks[random.nextInt(_medicalFallbacks.length)];
+    }
+    return _engineeringFallbacks[random.nextInt(_engineeringFallbacks.length)];
+  }
 }

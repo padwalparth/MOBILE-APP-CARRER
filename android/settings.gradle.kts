@@ -1,4 +1,5 @@
 pluginManagement {
+    rootProject.name = "ai_career_guide_android"
     val flutterSdkPath =
         run {
             val properties = java.util.Properties()
